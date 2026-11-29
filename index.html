@@ -389,10 +389,23 @@
       <div class="row" data-show="doc.paperType=cold|hot|sketch|canvas"><label>Paper strength</label><input type="range" min="0" max="1" step="0.01" data-bind="doc.paperStrength"><output></output></div>
       <div class="row"><label title="A drawing aid only: never rendered or exported, and independent of the symmetry">Grid</label><input type="checkbox" data-bind="doc.gridOn"></div>
       <div class="row" data-show="doc.gridOn=true"><label>Grid type</label>
-        <select data-bind="doc.gridType"><option value="square">Square</option><option value="dots">Dots</option><option value="iso">Isometric (triangles)</option><option value="polar">Polar (rings and spokes)</option></select></div>
-      <div class="row" data-show="doc.gridOn=true"><label title="Major spacing, in drawing units">Grid size</label><input type="range" min="4" max="512" step="1" data-bind="doc.gridSize"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true"><label title="Minor divisions per major cell">Subdivisions</label><input type="range" min="1" max="10" step="1" data-bind="doc.gridSub"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=polar"><label>Spokes</label><input type="range" min="4" max="72" step="1" data-bind="doc.gridSpokes"><output></output></div>
+        <select data-bind="doc.gridType">
+          <option value="square">Square</option><option value="dots">Dots</option>
+          <option value="tri">Triangular</option><option value="iso">Isometric</option><option value="hex">Hexagonal</option>
+          <option value="polar">Polar (rings and spokes)</option><option value="logpolar">Log-polar (square cells)</option><option value="spiral">Spirals (sunflower)</option>
+          <option value="golden">Composition (thirds, golden)</option><option value="persp">Perspective (vanishing points)</option>
+        </select></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|persp"><label title="Major spacing in drawing units: hexagon edge, first log-polar ring, spacing of perspective verticals">Grid size</label><input type="range" min="4" max="512" step="1" data-bind="doc.gridSize"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar"><label title="Minor divisions per major cell">Subdivisions</label><input type="range" min="1" max="10" step="1" data-bind="doc.gridSub"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=polar|logpolar|spiral|persp"><label title="Spokes round the centre; rays round each vanishing point">Spokes / rays</label><input type="range" min="4" max="72" step="1" data-bind="doc.gridSpokes"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|golden"><label title="Turn the grid (composition: turns the golden spiral in quarter turns)">Grid angle°</label><input type="range" min="-180" max="180" step="1" data-bind="doc.gridAngle"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="1: one-point perspective · 2: two-point · 3: three-point · 4–5: extra points">Vanishing pts</label><input type="range" min="1" max="5" step="1" data-bind="doc.gridVPn"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Vertical guide lines (always on with one vanishing point)">Verticals</label><input type="checkbox" data-bind="doc.gridVert"></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Drag the numbered points with any tool (with Edit they can always be dragged)">Move points</label><input type="checkbox" data-bind="ui.vpEdit"></div>
+      <div class="btns" data-show="doc.gridOn=true&doc.gridType=persp"><button data-act="gridResetVPs" title="Put the vanishing points back on the default horizon">Reset points</button></div>
+      <p class="hint" data-show="doc.gridOn=true&doc.gridType=persp">With Snap on, lines head for the vanishing points: pen and shape lines snap their direction, and a freehand stroke straightens once it runs along a guide. Drag the numbered points to place them (Edit tool, or tick Move points).</p>
+      <div class="row" data-show="doc.gridOn=true"><label>Grid opacity</label><input type="range" min="0.05" max="1" step="0.01" data-bind="doc.gridOpacity"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true"><label title="How hard the grid pulls when Snap is on: its reach (0 = off, 1 = 40 px) and how firmly; beyond 60 % of the reach points are only nudged">Snap strength</label><input type="range" min="0" max="1" step="0.01" data-bind="ui.gridSnap"><output></output></div>
       <div class="row"><label>Artboard</label>
         <select id="docSize">
           <option value="2048x2048">2048 × 2048</option>

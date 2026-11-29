@@ -16,9 +16,9 @@ import { defaultWarp, warpActive, warpInverse, warpPoint, WARPS, WARP_LABELS } f
 import { simplify, nearestOnPolyline, pointInPolygon } from './engine/spline.js';
 import { getSamples, isClosed, boundCircle } from './engine/geometry.js';
 import { guidesCached, snapTo } from './engine/guides.js';
-import { gridOf, gridSnapTargets } from './engine/grid.js';
+import { gridOf, gridSnapTargets, perspectiveLines, defaultVPs } from './engine/grid.js';
 
-export const VERSION = '2.19.0';
+export const VERSION = '2.20.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -50,7 +50,8 @@ const tpl = {
 };
 const ui = { bucketCrop: false, bucketTol: 40, bucketGap: 3, bucketSym: true, bucketUnder: true, tool: 'draw', tapPoints: true, joinEnds: true, showGuides: true, snap: false, smooth: 2.5, stabilize: 0.3, exportScale: 1, transparent: false ,
   eraseSize: 14, eraseAll: false, shape: 'ellipse', shapeSides: 6, shapeInner: 0.45, shapeTurns: 3, shapeSweep: 180,
-  lassoMode: 'select', echoN: 2, echoGap: 1.6, echoSide: 'both', refSave: true };
+  lassoMode: 'select', echoN: 2, echoGap: 1.6, echoSide: 'both', refSave: true,
+  gridSnap: 0.35, vpEdit: false };
 // the bucket's own fill style (Bucket panel, bound as bfill.*); ui.bucketCol stays as a shorthand for colour A
 ui.bucketFill = { mode: 'flat', colA: '#000000', colB: '#7dd3fc', angle: 90, scale: 24, thick: 0.4, lit: false, opacity: 1 };
 Object.defineProperty(ui, 'bucketCol', { get: () => ui.bucketFill.colA, set: (v) => { ui.bucketFill.colA = v; }, enumerable: true });
@@ -68,7 +69,8 @@ let cursor = null;
 let snapShow = null;
 let marquee = null;
 let drag = null;
-let xformHot = -1;                  // transform-box handle under the cursor
+let xformHot = -1;
+let vpHot = -1;                      // vanishing point under the cursor                  // transform-box handle under the cursor
 let xboxMemo = { key: '', box: null };
 const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 let spaceDown = false;
@@ -254,7 +256,7 @@ function draw() {
     view, doc, guides: ui.showGuides ? guidesCached(activeSym(), activeRec(), activeWarp(), doc.width, doc.height) : null,
     showGuides: ui.showGuides, selection, primary, hover, handleHot, widthHot,
     penPoints: penPoints.map((p) => viewPointTpl(p)), penCloseHot, cursor, tool, brushWidth: tpl.style.width,
-    marquee, snap: snapShow, grid: gridOf(doc), xbox: tool === 'edit' ? xformBox() : null,
+    marquee, snap: snapShow, grid: gridOf(doc), vpHot, xbox: tool === 'edit' ? xformBox() : null,
     eraser: tool === 'erase' && cursor ? { x: cursor.x, y: cursor.y, r: ui.eraseSize } : null,
     lasso: lassoPath, lassoFill: ui.lassoMode === 'fill',
   });
@@ -568,6 +570,7 @@ function updateCursorClass() {
   const t = effectiveTool();
   ovCanvas.className = '';
   if (t === 'pan') ovCanvas.classList.add(drag && drag.kind === 'pan' ? 'panning' : 'pan');
+  else if (vpHot >= 0 || (drag && drag.kind === 'vp')) ovCanvas.classList.add('move');
   else if (t === 'edit') {
     const xh = drag && drag.kind === 'xform' ? drag.handle : xformHot;
     ovCanvas.classList.add(xh === 'rot' ? 'rotate' : xh === 0 || xh === 2 ? 'nwse' : xh === 1 || xh === 3 ? 'nesw' : hover && handleHot < 0 ? 'move' : 'edit');
@@ -975,7 +978,12 @@ function widthHandleAt(sx, sy) {
 }
 
 // ---- snapping ----
-function snapWorld(x, y, kind = 'guides') {
+/**
+ * Snap a world point. `from` is the point the new segment starts at (the previous pen point, a
+ * line's start): with the perspective grid it turns snapping into direction snapping, onto the
+ * line from `from` towards a vanishing point (or a vertical).
+ */
+function snapWorld(x, y, kind = 'guides', from = null) {
   if (!ui.snap) { snapShow = null; return { x, y }; }
   let hit;
   if (kind === 'artboard') {
@@ -985,13 +993,66 @@ function snapWorld(x, y, kind = 'guides') {
   } else {
     // grid intersections and lines take part like the symmetry guides; whichever is nearest wins
     const g = gridOf(doc);
-    const gh = g ? snapTo(gridSnapTargets(g, x, y), x, y, 10 / view.zoom) : null;
+    const gh = g ? gridSnap(g, x, y, from) : null;
     const sh = ui.showGuides || !g ? snapTo(guidesCached(activeSym(), activeRec(), activeWarp(), doc.width, doc.height), x, y, 10 / view.zoom) : null;
     const d = (h) => (h ? Math.hypot(h.x - x, h.y - y) + (h.onLine ? 10 / view.zoom : 0) : Infinity);
     hit = d(gh) <= d(sh) ? gh : sh;
   }
   snapShow = hit;
   return hit ? { x: hit.x, y: hit.y } : { x, y };
+}
+
+/**
+ * The grid's pull. Snap strength sets the reach (0 = off, 1 = 40 px on screen); inside 60 % of it a
+ * point lands exactly on the target, beyond that it is pulled part of the way, fading to nothing
+ * at the edge, so a weak setting nudges rather than grabs.
+ */
+/** Index of the vanishing point under a screen point, when they can be moved with this tool. */
+function vpAt(sx, sy, tool) {
+  if (!(tool === 'edit' || ui.vpEdit)) return -1;
+  const g = gridOf(doc);
+  if (!g || g.type !== 'persp') return -1;
+  const tol = COARSE ? 18 : 10;
+  let best = -1, bd = tol;
+  g.vps.forEach((v, i) => { const d = Math.hypot(v.x * view.zoom + view.panX - sx, v.y * view.zoom + view.panY - sy); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+
+function gridSnap(g, x, y, from) {
+  const reach = 40 * ui.gridSnap / view.zoom;
+  if (!(reach > 0)) return null;
+  let hit = null;
+  if (g.type === 'persp') {
+    // the vanishing points themselves first, then (with a start point) the guide lines through it
+    for (const v of g.vps) { const d = Math.hypot(v.x - x, v.y - y); if (d < reach && (!hit || d < hit.d)) hit = { x: v.x, y: v.y, kind: 'center', onLine: false, d }; }
+    if (!hit && from) for (const L of perspectiveLines(g, from)) {
+      const t = (x - L.x) * L.dx + (y - L.y) * L.dy;
+      const px = L.x + L.dx * t, py = L.y + L.dy * t, d = Math.hypot(px - x, py - y);
+      if (d < reach && (!hit || d < hit.d)) hit = { x: px, y: py, kind: 'cell', onLine: true, d };
+    }
+    if (!hit && !from) hit = snapTo(gridSnapTargets(g, x, y), x, y, reach);
+  } else hit = snapTo(gridSnapTargets(g, x, y), x, y, reach);
+  if (!hit) return null;
+  const d = Math.hypot(hit.x - x, hit.y - y);
+  const t = Math.min(1, Math.max(0, (d - 0.6 * reach) / (0.4 * reach)));
+  const w = 1 - t * t * (3 - 2 * t);
+  return w >= 1 ? hit : { ...hit, x: x + (hit.x - x) * w, y: y + (hit.y - y) * w };
+}
+
+/** Freehand with the perspective grid: once the stroke heads along a guide line, keep it on it. */
+function perspectiveRuler(start, cur) {
+  const g = gridOf(doc);
+  if (!g || g.type !== 'persp' || !ui.snap || !(ui.gridSnap > 0)) return null;
+  const dx = cur.x - start.x, dy = cur.y - start.y, L = Math.hypot(dx, dy);
+  if (L * view.zoom < 14) return null;
+  const tol = (2 + 18 * ui.gridSnap) * Math.PI / 180;
+  let best = null;
+  for (const G of perspectiveLines(g, start)) {
+    const c = Math.abs((dx * G.dx + dy * G.dy) / L);
+    const a = Math.acos(Math.min(1, c));
+    if (a < tol && (!best || a < best.a)) best = { ...G, a };
+  }
+  return best;
 }
 
 // ---- joining strokes end-to-end ----
@@ -1103,6 +1164,19 @@ function extendDraw(w, e) {
   if (Math.hypot(sm.x - lastV.x, sm.y - lastV.y) * view.zoom < 1.5) return;
   const l = unwarp(tpl.warp, tpl.sym, sm.x, sm.y, last);
   drag.raw.push({ x: l.x, y: l.y, p: pressureOf(e), t: performance.now() });
+  // perspective grid: the stroke runs straight along the guide line it is heading down
+  const start = viewPointTpl(drag.raw[0]);
+  const ruler = perspectiveRuler(start, sm);
+  if (ruler) {
+    drag.ruler = ruler;
+    drag.raw = drag.raw.map((q, i) => {
+      if (i === 0) return q;
+      const v = viewPointTpl(q), t = (v.x - ruler.x) * ruler.dx + (v.y - ruler.y) * ruler.dy;
+      const u = unwarp(tpl.warp, tpl.sym, ruler.x + ruler.dx * t, ruler.y + ruler.dy * t, q);
+      return { ...q, x: u.x, y: u.y };
+    });
+    snapShow = { x: ruler.vp ? ruler.vp.x : sm.x, y: ruler.vp ? ruler.vp.y : sm.y, kind: 'center', onLine: false };
+  } else drag.ruler = null;
   preview.points = (drag.chain || []).concat(drag.raw);
   preview.rev = nextRev();
 }
@@ -1115,7 +1189,7 @@ function endDraw() {
   if (!raw.length) return;
   if (ui.snap && raw.length > 1) {
     const lastV = viewPointTpl(raw[raw.length - 1]);
-    const sw = snapWorld(lastV.x, lastV.y);
+    const sw = snapWorld(lastV.x, lastV.y, 'guides', viewPointTpl(raw[0]));
     if (snapShow) { const l = unwarp(tpl.warp, tpl.sym, sw.x, sw.y, raw[raw.length - 1]); raw[raw.length - 1] = { ...raw[raw.length - 1], x: l.x, y: l.y }; }
     snapShow = null;
   }
@@ -1159,7 +1233,8 @@ function penClick(w, sx, sy) {
     if (Math.hypot(f.sx - sx, f.sy - sy) < 10) { finishPen(true); return; }
   }
   const j = findJoin(w.x, w.y);
-  const sw = j ? { x: j.x, y: j.y } : snapWorld(w.x, w.y);
+  const prev = penPoints.length ? viewPointTpl(penPoints[penPoints.length - 1]) : null;
+  const sw = j ? { x: j.x, y: j.y } : snapWorld(w.x, w.y, 'guides', prev);
   const l = unwarp(tpl.warp, tpl.sym, sw.x, sw.y, penPoints[penPoints.length - 1]);
   penPoints.push({ x: l.x, y: l.y, p: 1, w: 1 });
   updatePenPreview();
@@ -1227,6 +1302,10 @@ function onPointerDown(e) {
     else if (tool === 'edit') { const h = handleAt(sx, sy); if (h >= 0) deletePoint(h); }
     return;
   }
+
+  // vanishing points: draggable with Edit, or with any tool while "Move vanishing points" is on
+  const vi = vpAt(sx, sy, tool);
+  if (vi >= 0) { drag = { kind: 'vp', i: vi, moved: false }; vpHot = vi; return; }
 
   switch (tool) {
     case 'draw': if (canDrawHere()) beginDraw(w, e, sx, sy); break;
@@ -1327,6 +1406,14 @@ function onPointerMove(e) {
         break;
       }
       case 'xform': moveXform(w, e); break;
+      case 'vp': {
+        const g = gridOf(doc);
+        if (!g) break;
+        doc.gridVPs = g.vps.map((v) => ({ x: v.x, y: v.y }));     // the current points become hand-placed
+        doc.gridVPs[drag.i] = { x: w.x, y: w.y };
+        drag.moved = true;
+        break;
+      }
       case 'erase': {
         const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
         for (const ce of (evs.length ? evs : [e])) {
@@ -1338,7 +1425,7 @@ function onPointerMove(e) {
         break;
       }
       case 'shape': {
-        drag.b = snapWorld(w.x, w.y); drag.mods = e;
+        drag.b = snapWorld(w.x, w.y, 'guides', ui.shape === 'line' ? drag.a : null); drag.mods = e;
         drag.moved = drag.moved || Math.hypot(sx - drag.s0.sx, sy - drag.s0.sy) > 4;
         preview = drag.moved ? shapeStroke(drag.a, drag.b, e, false) : null;
         break;
@@ -1354,7 +1441,8 @@ function onPointerMove(e) {
           drag.live = true; clearTimeout(drag.lp);
         }
         const p = primary.points[drag.idx];
-        const sw = snapWorld(w.x, w.y);
+        const nb = primary.points[drag.idx - 1] || primary.points[drag.idx + 1];
+        const sw = snapWorld(w.x, w.y, 'guides', nb ? viewPoint(primary, nb.x, nb.y) : null);
         const l = unwarp(primary.warp, primary.sym, sw.x, sw.y, p);
         p.x = l.x; p.y = l.y;
         drag.moved = true;
@@ -1392,6 +1480,8 @@ function onPointerMove(e) {
   }
 
   const tool = effectiveTool();
+  const vh = vpAt(sx, sy, tool);
+  if (vh !== vpHot) { vpHot = vh; updateCursorClass(); dirty = true; }
   if (tool === 'edit') {
     const h = handleAt(sx, sy);
     // hover hit-testing walks every copy: throttle it (big wallpaper / hyperbolic sets run to 50k copies)
@@ -1451,6 +1541,7 @@ function onPointerUp(e) {
     case 'handle': clearTimeout(drag.lp); if (drag.moved) commit(); drag = null; break;
     case 'move': case 'width': if (drag.moved) commit(); drag = null; break;
     case 'xform': if (drag.moved) { commit(); if (primary) loadTemplateFrom(primary); refreshPanel(); } drag = null; break;
+    case 'vp': if (drag.moved) commit(); drag = null; break;
     case 'center': commit(); drag = null; break;
     case 'erase': if (drag.changed) commit(); drag = null; break;
     case 'shape': {
@@ -1702,6 +1793,7 @@ const actions = {
   },
   refLoad() { $('#refInput').click(); },
   refRemove() { if (!doc.ref) return; delete doc.ref; setRefPicture(null); commit(); refreshPanel(); },
+  gridResetVPs() { doc.gridVPs = null; commit(); refreshPanel(); dirty = true; },
   refFit() { if (!doc.ref) return; Object.assign(doc.ref, { fx: 0.5, fy: 0.5, scale: 1, rot: 0 }); commit(); refreshPanel(); dirty = true; },
   async demo() {
     if (doc.strokes.length && !(await ask('Load demo', 'Replace the current drawing with the demo?', 'Replace'))) return;
@@ -2266,6 +2358,7 @@ function boot() {
     get stats() { return renderer && renderer.stats; },
     get renderer() { return renderer; },
     get selection() { return selection.slice(); },
+    gridInfo: () => gridOf(doc),
     hasRefPicture: () => !!refPic,
     loadText: (t) => { const d = normaliseDoc(parseDocText(t).doc); loadDoc(d); },
     get xbox() { return xformBox(); }, get xboxHandles() { const b = xformBox(); return b ? xformHandles(b, (x) => x * view.zoom + view.panX, (y) => y * view.zoom + view.panY, COARSE) : null; },
