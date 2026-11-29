@@ -91,7 +91,28 @@ In **Edit**, the selection gets an orange box around everything it draws, copies
 
 ## Drawing grid
 
-For regular drawing without symmetry (or with it). Tick **Grid** in the top bar (or press **#** or **'**); set the type in the Document panel: **Square**, **Dots**, **Isometric** (triangles) or **Polar** (rings and spokes), with the size, subdivisions and spokes. It is centred on the artboard, fades its minor lines when zoomed out, and is never rendered or exported. With **Snap** on, points snap to grid intersections first, then onto its lines; the grid settings are saved with the document.
+For drawing with or without symmetry. Tick **Grid** in the top bar (or press **#** or **'**) and pick the type in the Document panel. The grid is centred on the artboard, fades its fine lines when zoomed out, and is never rendered or exported.
+
+| Type | What it is | Snaps to |
+|---|---|---|
+| Square, Dots | square lattice | crossings, lines |
+| Triangular | equilateral triangles (lines at 0°, 60°, 120°) | crossings, lines |
+| Isometric | isometric paper: verticals and ±30° lines | crossings, lines |
+| Hexagonal | honeycomb, edge = Grid size (Subdivisions add triangles inside) | corners, centres, edges |
+| Polar | rings and spokes | crossings, ring, spoke |
+| Log-polar | rings in geometric steps, so every cell is nearly square (made for spiral and zoom work) | crossings, ring, spoke |
+| Spirals | two crossing families of logarithmic spirals (sunflower) | crossings, spirals |
+| Composition | thirds, golden sections, diagonals and a golden spiral | intersections, lines |
+| Perspective | 1–5 vanishing points with rays, the horizon and optional verticals | see below |
+
+**Grid angle** turns the lattice grids; for Composition it turns the golden spiral in quarter turns. **Grid opacity** fades the grid.
+
+**Snap strength** sets how hard the grid pulls when **Snap** is on. Its reach runs from 0 (off) to 40 px on screen. Inside 60 % of the reach a point lands exactly on its target; further out it's only nudged, fading to nothing at the edge of the reach.
+
+**Perspective.** Pick 1–5 points with **Vanishing pts** (1: one-point, 2: two-point, 3: three-point, more for extra directions). Drag the numbered points to place them: with the Edit tool always, or with any tool while **Move points** is ticked. **Reset points** puts them back on a default horizon. With Snap on, lines head for the points:
+- A pen point or a Line shape's end snaps onto the line from the previous point towards a vanishing point, or onto a vertical (and a horizontal, with one point).
+- A freehand stroke straightens onto that line once it's clearly running along it. How close counts as "along" grows with Snap strength.
+- Placed points and the horizon are snap targets too.
 
 ## Recursion (per stroke)
 
@@ -247,6 +268,7 @@ Files are saved as JSON with format `recurror-doc`, version 2. Recurror v1 and S
 
 ## Changelog
 
+- **2.20.0**: More grids: Triangular, true Isometric, Hexagonal, Log-polar, Spirals, Composition (thirds, golden sections, golden spiral) and Perspective with 1–5 draggable vanishing points (pen, line and freehand strokes snap their direction to them). Grid angle and opacity, and a **Snap strength** control (reach and a soft pull). Older documents' 'iso' grid, which drew triangles, loads as Triangular.
 - **2.19.0**: New drawing tools. **Eraser** (E) cuts lines through any symmetric copy. **Shapes** (U): line, rectangle, ellipse, polygon, star, spiral, arc, as editable strokes. **Lasso** (L) selects through copies or fills the loop. **Echo lines** make parallel offsets (the zentangle aura) and **Fill inside** fills a closed shape. A **reference picture** to trace over, never exported. On landscape phones the tool column has two columns.
 - **2.18.0**: **Import text** in the top bar. Paste a document as text and choose Replace drawing or Add to drawing (as new layers, undoable). Chat and notes damage is cleaned up automatically (backticks, code fences, curly quotes, text around the JSON). Pressing Ctrl/Cmd+V with document text on the clipboard opens it too.
 - **2.17.2**: Knots with mirror symmetry. A strand crossing its own mirror image on a mirror line now weaves cleanly: one strand fully over, the other under, with no seam or stepped edges. Reflected copies show the weave from below (heights swapped), as in classic mirror-symmetric Celtic knots, so every crossing alternates.
