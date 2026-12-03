@@ -92,7 +92,7 @@ p.hint { margin: 6px 0 0; line-height: 1.4; }
 .row > select, .row > input[type=color] { grid-column: 2 / 4; }
 .row > input[type=checkbox] { justify-self: start; }
 .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 11px; }
-.row[hidden] { display: none; }
+.row[hidden], .btns[hidden] { display: none; }
 .row.ifsmap > select { grid-column: 2; }
 .row.ifsmap .pm { display: flex; gap: 3px; }
 .row.ifsmap .pm button { flex: 1; padding: 2px 0; min-width: 0; }
