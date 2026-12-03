@@ -4,7 +4,7 @@ import {
   STROKE_MODES, ADDITIVE_MODES, SOFT_MODES, DASH_MODES, GRAD_MODES, FILL_MODES, BLEND_MODES,
 } from './shaders.js';
 import { buildStrokeMesh, buildFillMesh, isClosed, STROKE_STRIDE, FILL_STRIDE, dropSamples, getSamples, boundCircle, sampleRev } from './geometry.js';
-import { allTransformsCached, transformsFor, mobApply, mobScaleAt, isAffine, setCopyLimit, cropDomain, symKey } from './symmetry.js';
+import { allTransformsCached, transformsFor, mobApply, mobScaleAt, isAffine, setCopyLimit, cropDomain, symKey, MOB_IDENT } from './symmetry.js';
 import { warpActive, warpIndex } from './warp.js';
 import { solveWeave, solveKnot } from './weave.js';
 import { chainsCached } from './chains.js';
@@ -41,6 +41,14 @@ function levelLooks(colA, colB, opacity, rec, levels, hideBelow = 0) {
   }
   return out;
 }
+
+// Recursion copies are not images of one another under a symmetry: they come in many sizes and cross
+// the stroke at unrelated places, so one height profile shared by every copy can't weave them (it
+// flips back and forth every few pixels). Up to this many drawn copies, each one is its own strand.
+const PER_COPY_MAX = 600;
+const IDENT_XS = Object.assign([{ mob: MOB_IDENT, level: 0, flip: false }], { key: 'ident', levels: 0 });
+const perCopyWeave = (s, xs) => !!(s.rec && s.rec.mode !== 'off' && xs.levels > 0 && xs.length - countHidden(xs) <= PER_COPY_MAX);
+function countHidden(xs) { let n = 0; const h = xs.hideBelow || 0; if (h) for (const t of xs) if (t.level < h) n++; return n; }
 
 /** Line width factor at recursion level L (1 = widths scale with the copies). */
 export function levelWidth(rec, L) {
@@ -237,6 +245,9 @@ export class Renderer {
   knotHeights(stroke, m, knot) {
     const key = 'knot|' + knot.key;
     if (m.weaveKey === key) return;
+    const xsP = knot.per && knot.per.get(stroke.id);
+    if (xsP) { this.knotHeightsPerCopy(stroke, m, knot, xsP, key); return; }
+    m.perCopy = null;
     const W = knot.sol.get(stroke.id);
     // (height, distance to the edge of a strand passing over it, … of a strand it passes over);
     // a reflected copy is drawn with negated height and so takes its shading from the latter
@@ -255,22 +266,83 @@ export class Renderer {
     m.weaveInfo = { crossings: W.crossings, nodes: W.nodes.length, alternations: 0, kept: 0 };
   }
 
+  /** Heights for a stroke whose copies are separate strands: one block of m.count vertices per copy. */
+  knotHeightsPerCopy(stroke, m, knot, xs, key) {
+    const D = m.data, n = m.count, sm = getSamples(stroke), N = sm.length, closed = isClosed(stroke);
+    const h = new Float32Array(n * 3 * xs.length);
+    let crossings = 0, nodes = 0;
+    // local arc length at each sample, to carry a vertex's arc position over to the copy's own
+    const lc = new Float64Array(N);
+    for (let i = 1; i < N; i++) lc[i] = lc[i - 1] + Math.hypot(sm[i].x - sm[i - 1].x, sm[i].y - sm[i - 1].y);
+    const wc = new Float64Array(N + 1);
+    xs.forEach((t, k) => {
+      const W = knot.sol.get(stroke.id + '#' + k);
+      const base = k * n * 3;
+      if (!W) { for (let i = 0; i < n; i++) { h[base + 3 * i + 1] = 1e4; h[base + 3 * i + 2] = 1e4; } return; }
+      crossings += W.crossings; nodes += W.nodes.length;
+      let prev = mobApply(t.mob, sm[0].x, sm[0].y);
+      for (let i = 1; i < N; i++) { const q = mobApply(t.mob, sm[i].x, sm[i].y); wc[i] = wc[i - 1] + Math.hypot(q.x - prev.x, q.y - prev.y); prev = q; }
+      if (closed) { const q = mobApply(t.mob, sm[0].x, sm[0].y); wc[N] = wc[N - 1] + Math.hypot(q.x - prev.x, q.y - prev.y); }
+      const lTot = closed ? lc[N - 1] + Math.hypot(sm[0].x - sm[N - 1].x, sm[0].y - sm[N - 1].y) : lc[N - 1];
+      const toWorld = (s) => {
+        if (s <= 0) return 0;
+        if (s >= lc[N - 1]) {
+          if (!closed || lTot <= lc[N - 1]) return wc[N - 1] + (s - lc[N - 1]);
+          return wc[N - 1] + (wc[N] - wc[N - 1]) * Math.min(1, (s - lc[N - 1]) / (lTot - lc[N - 1]));
+        }
+        let lo = 0, hi = N - 1;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (lc[mid] <= s) lo = mid; else hi = mid; }
+        const f = (s - lc[lo]) / Math.max(1e-9, lc[hi] - lc[lo]);
+        return wc[lo] + (wc[hi] - wc[lo]) * f;
+      };
+      const side = t.mob.conj ? -1 : 1;
+      for (let i = 0; i < n; i++) {
+        const o = i * STROKE_STRIDE;
+        const x = (D[o + 2] * -D[o + 7] + D[o + 3] * D[o + 6]) * D[o + 8];
+        const s = toWorld(D[o + 10]);
+        const xw = x * mobScaleAt(t.mob, D[o], D[o + 1]) * side;
+        h[base + 3 * i] = W.heightAtX(s, xw);
+        h[base + 3 * i + 1] = W.underAt(s, xw);
+        h[base + 3 * i + 2] = W.overAt(s, xw);
+      }
+    });
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.weaveVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, h, gl.STATIC_DRAW);
+    m.weaveKey = key;
+    m.perCopy = { n: xs.length };
+    m.weaveInfo = { crossings, nodes, alternations: 0, kept: 0 };
+  }
+
   /** Solve (or reuse) the weave of a knot layer's strands. */
   knotFor(doc, layer, strands) {
     if (!this.knotCache) this.knotCache = new Map();
-    const parts = [];
+    const parts = [], per = new Map();
     const input = strands.map((s) => {
       const ch = this.chains ? this.chains.get(s.id) || null : null;
       const m = this.mesh(s, ch);
       const cropD = this.cropFor(doc, s);
       const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, cropD ? { x: cropD.c[0], y: cropD.c[1] } : m.bound, getSamples(s));
-      parts.push(s.id + ':' + sampleRev(s) + ':' + xs.key + ':' + (s.style.weaveFlip ? 1 : 0) + ':' + m.maxHw.toFixed(3));
-      return { id: s.id, samples: getSamples(s), closed: isClosed(s), xs, maxHw: m.maxHw, flip: !!s.style.weaveFlip };
-    });
+      parts.push(s.id + ':' + sampleRev(s) + ':' + xs.key + ':' + (s.style.weaveFlip ? 1 : 0) + ':' + m.maxHw.toFixed(3) + ':' + (s.rec ? [s.rec.width, s.rec.keep] : ''));
+      const flip = !!s.style.weaveFlip;
+      if (!perCopyWeave(s, xs)) return [{ id: s.id, samples: getSamples(s), closed: isClosed(s), xs, maxHw: m.maxHw, flip }];
+      // one strand per drawn copy, in world space; a reflected copy is drawn with negated heights
+      // (and its under / over shading swapped), which the strand's flip stores for it
+      const sm = getSamples(s), b = m.bound, hide = xs.hideBelow || 0, out = [];
+      xs.forEach((t, k) => {
+        if (t.level < hide) return;
+        const sc = mobScaleAt(t.mob, b.x, b.y);
+        if (!(sc > 1e-6 && sc < 1e4)) return;
+        const lw = levelWidth(s.rec, t.level) * (s.rec.keep ? 1 : sc);
+        out.push({ id: s.id + '#' + k, samples: sm.map((p) => mobApply(t.mob, p.x, p.y)), closed: isClosed(s), xs: IDENT_XS, maxHw: m.maxHw * lw, flip: flip !== !!t.mob.conj });
+      });
+      per.set(s.id, xs);
+      return out;
+    }).flat();
     const key = parts.join('|');
     const hit = this.knotCache.get(layer.id);
     if (hit && hit.full === key) return hit;
-    const v = { full: key, key: layer.id + '#' + hashStr(key), sol: solveKnot(input) };
+    const v = { full: key, key: layer.id + '#' + hashStr(key), sol: solveKnot(input), per };
     this.knotCache.set(layer.id, v);
     return v;
   }
@@ -279,6 +351,7 @@ export class Renderer {
     const st = stroke.style;
     const key = xs.key + '|' + (st.weaveFlip ? 1 : 0);
     if (m.weaveKey === key) return m.weaveInfo;
+    m.perCopy = null;
     const W = solveWeave(getSamples(stroke), isClosed(stroke), xs, m.maxHw, !!st.weaveFlip);
     const h = new Float32Array(m.count * 3);
     for (let i = 0; i < m.count; i++) { h[3 * i] = W.heightAt(m.data[i * STROKE_STRIDE + 10]); h[3 * i + 1] = 1e4; h[3 * i + 2] = 1e4; }
@@ -735,7 +808,8 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     const on = rec && rec.mode !== 'off';
     const wPad = on && +rec.width > 1 ? (m.maxHw || 0) : 0;
     const keep = on && rec.keep ? (m.maxHw || 0) : 0;
-    for (const t of xs) {
+    for (let ti = 0; ti < xs.length; ti++) {
+      const t = xs[ti];
       if (t.level < hide) continue;
       const k = mobScaleAt(t.mob, b.x, b.y);
       // kept widths: a copy too small to see still draws a dot of the stroke's width
@@ -749,7 +823,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
         }
       }
       const c = mobApply(t.mob, b.x, b.y);
-      out.push({ mob: t.mob, level: t.level, cx: c.x, cy: c.y, r: rr * (isAffine(t.mob) ? 1.02 : 1.35) * (warped ? 1.8 : 1) });
+      out.push({ idx: ti, mob: t.mob, level: t.level, cx: c.x, cy: c.y, r: rr * (isAffine(t.mob) ? 1.02 : 1.35) * (warped ? 1.8 : 1) });
     }
     this.stats.copiesDrawn += out.length;
     return out;
@@ -849,10 +923,12 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     const ordered = !additive && !SOFT_MODES.has(mode) && st.overlap !== 'blend';
     gl.uniform1f(P.uni.u_softZ, soft ? 1 : 0);
     // knot layer: every strand of the layer is woven with every other (heights from solveKnot)
-    const knotted = ordered && o.knot && o.knot.sol.has(s.id);
+    const knotted = ordered && o.knot && (o.knot.sol.has(s.id) || o.knot.per.has(s.id));
     const weaving = knotted || (ordered && st.overlap === 'weave');
     if (knotted) this.knotHeights(s, m, o.knot);
+    else if (weaving && perCopyWeave(s, xsAll)) this.knotHeights(s, m, this.knotFor(doc, { id: 'weave:' + s.id }, [s]));
     else if (weaving) this.weave(s, m, xsAll);
+    const perCopy = weaving && m.perCopy && m.perCopy.n === xsAll.length;
 
     this.uploadInstances(xs);
     const A = P.att, B = STROKE_STRIDE * 4;
@@ -982,7 +1058,13 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
         gl.uniform3f(P.uni.u_colA, lk.a[0], lk.a[1], lk.a[2]);
         gl.uniform3f(P.uni.u_colB, lk.b[0], lk.b[1], lk.b[2]);
         gl.uniform1f(P.uni.u_opacity, lk.o);
-        this.drawRange(P, xs, a, b, 0, m.count);
+        if (!perCopy) { this.drawRange(P, xs, a, b, 0, m.count); continue; }
+        // each copy reads its own block of weave heights
+        for (let i = a; i < b; i++) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, m.weaveVbo);      // drawRange binds the instance buffer
+          gl.vertexAttribPointer(A.a_weave, 3, gl.FLOAT, false, 0, xs[i].idx * m.count * 12);
+          this.drawRange(P, xs, i, i + 1, 0, m.count);
+        }
       }
     };
 
