@@ -31,15 +31,21 @@ export function hueRotate(rgb, deg) {
   return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
 }
 
-function levelLooks(colA, colB, opacity, rec, levels) {
+function levelLooks(colA, colB, opacity, rec, levels, hideBelow = 0) {
   const a = hexToRgb(colA), b = hexToRgb(colB), out = [];
   const on = rec && rec.mode !== 'off';
   for (let L = 0; L <= levels; L++) {
     const hue = on ? (+rec.hue || 0) * L : 0;
     const fade = on ? Math.pow(Math.max(0, Math.min(1, +rec.fade)), L) : 1;
-    out.push({ a: hueRotate(a, hue), b: hueRotate(b, hue), o: opacity * fade });
+    out.push({ a: hueRotate(a, hue), b: hueRotate(b, hue), o: L < hideBelow ? 0 : opacity * fade });
   }
   return out;
+}
+
+/** Line width factor at recursion level L (1 = widths scale with the copies). */
+export function levelWidth(rec, L) {
+  const k = rec && rec.mode !== 'off' ? Math.max(0.1, Math.min(4, +rec.width || 1)) : 1;
+  return k === 1 ? 1 : Math.pow(k, L);
 }
 
 function compile(gl, type, src) {
@@ -106,6 +112,9 @@ export class Renderer {
     // per-pixel depth (EXT_frag_depth) lets a stroke's self-overlaps merge cleanly; without it they render as before
     this.fragDepth = !!gl.getExtension('EXT_frag_depth');
     this.progStroke = program(gl, strokeVS, this.fragDepth ? '#extension GL_EXT_frag_depth : enable\n#define FRAG_DEPTH 1\n' + strokeFS : strokeFS);
+    gl.useProgram(this.progStroke.p);
+    gl.uniform1f(this.progStroke.uni.u_wScale, 1);
+    gl.uniform1f(this.progStroke.uni.u_wKeep, 0);
     this.progFill = program(gl, fillVS, fillFS);
     this.progComp = program(gl, quadVS, compFS);
     this.progBlit = program(gl, quadVS, blitFS);
@@ -254,7 +263,7 @@ export class Renderer {
       const ch = this.chains ? this.chains.get(s.id) || null : null;
       const m = this.mesh(s, ch);
       const cropD = this.cropFor(doc, s);
-      const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, cropD ? { x: cropD.c[0], y: cropD.c[1] } : m.bound);
+      const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, cropD ? { x: cropD.c[0], y: cropD.c[1] } : m.bound, getSamples(s));
       parts.push(s.id + ':' + sampleRev(s) + ':' + xs.key + ':' + (s.style.weaveFlip ? 1 : 0) + ':' + m.maxHw.toFixed(3));
       return { id: s.id, samples: getSamples(s), closed: isClosed(s), xs, maxHw: m.maxHw, flip: !!s.style.weaveFlip };
     });
@@ -722,9 +731,16 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     const W = doc.width, H = doc.height, diag = Math.hypot(W, H);
     const warped = warpActive(s.warp);
     const out = [];
+    const hide = xs.hideBelow || 0, rec = s.rec;
+    const on = rec && rec.mode !== 'off';
+    const wPad = on && +rec.width > 1 ? (m.maxHw || 0) : 0;
+    const keep = on && rec.keep ? (m.maxHw || 0) : 0;
     for (const t of xs) {
+      if (t.level < hide) continue;
       const k = mobScaleAt(t.mob, b.x, b.y);
-      const rr = b.r * k;
+      // kept widths: a copy too small to see still draws a dot of the stroke's width
+      const rr = keep ? b.r * k + keep * levelWidth(rec, t.level)
+        : (b.r + (wPad ? wPad * (levelWidth(rec, t.level) - 1) : 0)) * k;
       if (rr < o.pxWorld * 0.8 || !(k < 1e4)) { this.stats.copiesCulled++; continue; }
       if (!warped) {
         const c = mobApply(t.mob, b.x, b.y);
@@ -746,7 +762,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     const m = this.mesh(s, ch);
     // a cropped stroke shows only its cell, so the copies are placed around that cell
     const cropD = this.cropFor(doc, s);
-    const xsAll = transformsFor(s.sym, s.rec, doc.width, doc.height, cropD ? { x: cropD.c[0], y: cropD.c[1] } : m.bound);
+    const xsAll = transformsFor(s.sym, s.rec, doc.width, doc.height, cropD ? { x: cropD.c[0], y: cropD.c[1] } : m.bound, getSamples(s));
     const levels = xsAll.levels || 0;
     const rec = s.rec;
     const layering = rec && rec.mode !== 'off' && levels > 0 ? rec.layer : 'mixed';
@@ -764,7 +780,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     if (o.only !== 'stroke' && m.fill && f && f.mode !== 'none' && f.opacity > 0) {
       const P = this.progFill;
       const fm = m.fill;
-      const looks = levelLooks(f.colA, f.colB, f.opacity, rec, levels);
+      const looks = levelLooks(f.colA, f.colB, f.opacity, rec, levels, xsAll.hideBelow || 0);
       const { order, batches } = this.fillBatches(xs, looks);
       gl.useProgram(P.p);
       this.uploadInstances(order);
@@ -855,7 +871,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
       if (weaving) { gl.bindBuffer(gl.ARRAY_BUFFER, m.weaveVbo); gl.vertexAttribPointer(A.a_weave, 3, gl.FLOAT, false, 0, 0); }
       else gl.vertexAttrib3f(A.a_weave, 0, 1e4, 1e4);
     }
-    const looks = levelLooks(st.colA, st.colB, st.opacity, rec, levels);
+    const looks = levelLooks(st.colA, st.colB, st.opacity, rec, levels, xsAll.hideBelow || 0);
     gl.uniformMatrix3fv(P.uni.u_view, false, o.viewMat);
     gl.uniform1f(P.uni.u_pxWorld, o.pxWorld);
     gl.uniform1f(P.uni.u_mode, mode);
@@ -954,6 +970,10 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
         const z = zFor(L);
         gl.uniform1f(P.uni.u_zOff, z[0]);
         gl.uniform1f(P.uni.u_zScale, z[1]);
+        const wk = levelWidth(rec, L);
+        gl.uniform1f(P.uni.u_wScale, wk);
+        gl.uniform1f(P.uni.u_wKeep, rec && rec.mode !== 'off' && rec.keep ? 1 : 0);
+        gl.uniform1f(P.uni.u_baseHw, Math.max(0.25, (+st.width || 18) * 0.5) * wk);
         // union term in window depth: knot 0.45 (h ±1 → ±0.45, over/under 0.9 apart); plain strokes
         // ≈ the arc-length depth of 6 half-widths, so only near-by parts of the stroke merge
         const uz = !ordered || soft ? 0 : knotted ? 0.5 * Math.abs(z[1]) * 0.45

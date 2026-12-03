@@ -1,4 +1,5 @@
 // Recurror — symmetry groups as lists of anti-Möbius maps.
+import { simplifyRDP } from './pathops.js';
 //
 // Every copy is f(z) = (a·w + b) / (c·w + d) with w = z or conj(z), z = x + iy in world space.
 // Similarities (rotations, reflections, scalings, translations — every Euclidean symmetry,
@@ -116,10 +117,6 @@ export function defaultSym(w = 2048, h = 2048) {
     // crop each copy to its own cell of the symmetry (no overlap across the boundaries)
     crop: false,
   };
-}
-
-export function defaultRec() {
-  return { mode: 'off', depth: 2, scale: 0.4, offset: 420, angle: 90, twist: 0, fade: 1, hue: 0, layer: 'mixed' };
 }
 
 const entry = (mob, level = 0) => ({ mob, level, flip: mob.conj });
@@ -465,15 +462,175 @@ function isIdentity(m) {
 // ---------------------------------------------------------------------------
 // recursion
 // ---------------------------------------------------------------------------
-/** The recursion map M: p → c + off + s·R(twist)·(p − c). */
-export function recMap(sym, rec) {
+// Modes:
+//   nest    copies inside themselves about the centre             branch  copies that each spawn more
+//   ifs     a fractal: 2–8 maps, all applied at every level (the stroke is the fractal's atom)
+//   orbit   n copies in a ring around every copy of the level above (fractal flowers)
+//   spiral  a loxodromic Möbius map with two fixed points: copies shrink from one point into the other
+//   motif   every segment of the stroke is replaced by the whole stroke (Koch-style)
+// Every mode can mirror alternate levels (alt) and show only its deepest level (show = 'last').
+export const REC_MODES = ['off', 'nest', 'branch', 'ifs', 'orbit', 'spiral', 'motif'];
+export const REC_MAX_DEPTH = 12;
+export const REC_MAX_STEPS = 60;
+export const IFS_MAX_MAPS = 8;
+
+// IFS presets in their own coordinates: maps z → c·z + d (or c·conj(z) + d), y down; the frame
+// [mx, my, h] centres and sizes the attractor; seed is the atom's outline in the same coordinates.
+const RT3 = Math.sqrt(3), H2 = Math.SQRT1_2;
+const tri = (k) => [Math.cos((-90 + 120 * k) * Math.PI / 180), Math.sin((-90 + 120 * k) * Math.PI / 180)];
+const fernMaps = () => {
+  const rot = (s, d) => [s * Math.cos(d * Math.PI / 180), s * Math.sin(d * Math.PI / 180)];
+  const F = [0.06, -1.05], b = [0, 1];
+  const m1 = rot(0.85, -3), c2 = rot(0.36, -50), e3 = rot(0.33, 50), a2 = [0, 0.6], a3 = [0, 0.68];
+  const cm = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
+  const d1 = [F[0] - cm(m1, F)[0], F[1] - cm(m1, F)[1]];
+  const d2 = [a2[0] - cm(c2, b)[0], a2[1] - cm(c2, b)[1]];
+  const d3 = [a3[0] + cm(e3, [b[0], -b[1]])[0], a3[1] + cm(e3, [b[0], -b[1]])[1]];
+  return [[...m1, ...d1, 0], [...c2, ...d2, 0], [-e3[0], -e3[1], ...d3, 1]];
+};
+const IFS_NATIVE = {
+  sierpinski: { label: 'Sierpinski triangle', maps: [0, 1, 2].map((k) => [0.5, 0, tri(k)[0] / 2, tri(k)[1] / 2, 0]),
+    frame: [0, -0.25, 0.9], seed: { pts: [tri(0), tri(1), tri(2)], closed: true }, depth: 5, show: 'last' },
+  carpet: { label: 'Sierpinski carpet', maps: [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]].map(([i, j]) => [1 / 3, 0, 2 * i / 3, 2 * j / 3, 0]),
+    frame: [0, 0, 1], seed: { pts: [[-1, -1], [1, -1], [1, 1], [-1, 1]], closed: true }, depth: 3, show: 'last' },
+  vicsek: { label: 'Vicsek cross', maps: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => [1 / 3, 0, 2 * i / 3, 2 * j / 3, 0]),
+    frame: [0, 0, 1], seed: { pts: [[-1, -1], [1, -1], [1, 1], [-1, 1]], closed: true }, depth: 4, show: 'last' },
+  fern: { label: 'Fern', maps: fernMaps(), frame: [0, -0.02, 1.06], seed: { pts: [[0, 1], [0.009, 0.66]], closed: false }, depth: 9, show: 'all' },
+  dragon: { label: 'Heighway dragon', maps: [[0.5, 0.5, 0, 0, 0], [-0.5, 0.5, 1, 0, 0]],
+    frame: [0.417, 0.167, 0.78], seed: { pts: [[0, 0], [1, 0]], closed: false }, depth: 10, show: 'last' },
+  koch: { label: 'Koch curve', maps: [[1 / 3, 0, 0, 0, 0], [1 / 6, -RT3 / 6, 1 / 3, 0, 0], [1 / 6, RT3 / 6, 0.5, -RT3 / 6, 0], [1 / 3, 0, 2 / 3, 0, 0]],
+    frame: [0.5, -0.15, 0.52], seed: { pts: [[0, 0], [1, 0]], closed: false }, depth: 4, show: 'last' },
+  htree: { label: 'H-tree', maps: [[0, H2, 0.5, 0, 0], [0, H2, -0.5, 0, 0]],
+    frame: [0, 0, 1], seed: { pts: [[-0.5, 0], [0.5, 0]], closed: false }, depth: 7, show: 'all' },
+  pythagoras: { label: 'Pythagoras tree', maps: [[0.5, -0.5, -0.25, -1.25, 0], [0.5, 0.5, 0.25, -1.25, 0]],
+    frame: [0, -2, 3], seed: { pts: [[-0.5, 0], [0.5, 0], [0.5, -1], [-0.5, -1]], closed: true }, depth: 7, show: 'all' },
+};
+const r6 = (v) => Math.round(v * 1e6) / 1e6;
+/** Native map [cr, ci, dr, di, conj] → frame map {x, y, s, r, m}: u → (x, y) + s·Rot(r)·[mirror]·u (r ccw on screen). */
+function frameMap(nm, [mx, my, h]) {
+  const [cr, ci, dr, di, cj] = nm;
+  const mm = cj ? [mx, -my] : [mx, my];
+  const tx = (cr * mm[0] - ci * mm[1] + dr - mx) / h, ty = (ci * mm[0] + cr * mm[1] + di - my) / h;
+  return { x: r6(tx), y: r6(ty), s: r6(Math.hypot(cr, ci)), r: r6(-Math.atan2(ci, cr) * 180 / Math.PI), m: !!cj };
+}
+export const IFS_PRESETS = Object.fromEntries(Object.entries(IFS_NATIVE).map(([k, p]) => [k, {
+  label: p.label, depth: p.depth, show: p.show,
+  maps: p.maps.map((m) => frameMap(m, p.frame)),
+  seed: { closed: p.seed.closed, pts: p.seed.pts.map(([x, y]) => [r6((x - p.frame[0]) / p.frame[2]), r6((y - p.frame[1]) / p.frame[2])]) },
+}]));
+export function presetMaps(name) { return (IFS_PRESETS[name] || IFS_PRESETS.sierpinski).maps.map((m) => ({ ...m })); }
+
+export function defaultRec() {
+  return {
+    mode: 'off', depth: 2, scale: 0.4, offset: 420, angle: 90, twist: 0, fade: 1, hue: 0, layer: 'mixed',
+    width: 1, keep: false, alt: false, show: 'all',
+    ifs: 'sierpinski', size: 560, turn: 0, maps: presetMaps('sierpinski'), mapSel: 0,
+    n: 6, steps: 18, both: true,
+  };
+}
+
+const affInv = (m) => {
+  const det = m[0] * m[3] - m[1] * m[2] || 1e-300;
+  const a = m[3] / det, b = -m[1] / det, c = -m[2] / det, d = m[0] / det;
+  return [a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])];
+};
+const deg2 = (d) => (+d || 0) * Math.PI / 180;
+
+/** The nest / branch / orbit map as an affine: p → c + off + s·R(twist)·(p − c). */
+function recAffine(sym, rec) {
   const cx = +sym.cx, cy = +sym.cy;
-  const a = (+rec.angle || 0) * Math.PI / 180;
+  const a = deg2(rec.angle);
   const off = +rec.offset || 0;
   const ox = Math.cos(a) * off, oy = -Math.sin(a) * off;
   const k = Math.max(0.02, Math.min(1.5, +rec.scale || 0.5));
-  const tw = -(+rec.twist || 0) * Math.PI / 180;
-  return mobFromAffine(mul(translate(cx + ox, cy + oy), mul(mul(rotate(tw), scale(k)), translate(-cx, -cy))));
+  return mul(translate(cx + ox, cy + oy), mul(mul(rotate(-deg2(rec.twist)), scale(k)), translate(-cx, -cy)));
+}
+/** Mirror in the line through the centre along the recursion direction (alternate flip). */
+const recFlip = (sym, rec) => about(+sym.cx, +sym.cy, reflect(-deg2(rec.angle)));
+
+/** The recursion map M: p → c + off + s·R(twist)·(p − c) (with the flip folded in when alt is on). */
+export function recMap(sym, rec) {
+  const M = recAffine(sym, rec);
+  return mobFromAffine(rec.alt ? mul(M, recFlip(sym, rec)) : M);
+}
+
+/** IFS frame: u (the preset's unit square) → world, centred on the symmetry centre. */
+function ifsFrame(sym, rec) {
+  const R = Math.max(1, +rec.size || 560);
+  return mul(translate(+sym.cx, +sym.cy), mul(rotate(-deg2(rec.turn)), scale(R)));
+}
+export function ifsMapsOf(rec) {
+  const ms = Array.isArray(rec.maps) && rec.maps.length ? rec.maps : presetMaps(rec.ifs);
+  return ms.slice(0, IFS_MAX_MAPS).map((m) => ({
+    x: +m.x || 0, y: +m.y || 0, s: Math.max(0.01, Math.min(0.99, +m.s || 0.5)), r: +m.r || 0, m: !!m.m,
+  }));
+}
+function ifsGens(sym, rec) {
+  const A = ifsFrame(sym, rec), Ai = affInv(A);
+  const F = mul(A, mul(reflect(0), Ai));
+  return ifsMapsOf(rec).map((m) => {
+    const a = -deg2(m.r), cr = m.s * Math.cos(a), ci = m.s * Math.sin(a);
+    const g = m.m ? [cr, ci, ci, -cr, m.x, m.y] : [cr, ci, -ci, cr, m.x, m.y];
+    const w = mul(A, mul(g, Ai));
+    return mobFromAffine(rec.alt ? mul(w, F) : w);
+  });
+}
+function orbitGens(sym, rec) {
+  const n = Math.max(1, Math.min(12, Math.round(+rec.n || 6)));
+  let M = recAffine(sym, rec);
+  if (rec.alt) M = mul(M, recFlip(sym, rec));
+  const out = [];
+  for (let k = 0; k < n; k++) out.push(mobFromAffine(mul(about(+sym.cx, +sym.cy, rotate(-2 * Math.PI * k / n)), M)));
+  return out;
+}
+/** Double spiral: fixed points P (source) and Q (sink) either side of the centre along the direction. */
+export function spiralPoints(sym, rec) {
+  const a = deg2(rec.angle), h = (+rec.offset || 0) / 2;
+  const dx = Math.cos(a) * h, dy = -Math.sin(a) * h;
+  return { P: { x: +sym.cx - dx, y: +sym.cy - dy }, Q: { x: +sym.cx + dx, y: +sym.cy + dy } };
+}
+function spiralGen(sym, rec) {
+  const k = Math.max(0.02, Math.min(1.5, +rec.scale || 0.5)), t = -deg2(rec.twist);
+  const lam = C(k * Math.cos(t), k * Math.sin(t));
+  const { P, Q } = spiralPoints(sym, rec);
+  let M;
+  if (Math.hypot(Q.x - P.x, Q.y - P.y) < 1) {
+    M = mobFromAffine(mul(translate(+sym.cx, +sym.cy), mul(mul(rotate(t), scale(k)), translate(-sym.cx, -sym.cy))));
+  } else {
+    // T(z) = (z − Q)/(z − P) sends Q → 0 and P → ∞; M = T⁻¹ ∘ (λ·) ∘ T
+    const T = norm({ a: C(1), b: C(-Q.x, -Q.y), c: C(1), d: C(-P.x, -P.y), conj: false });
+    M = mobCompose(mobInverse(T), mobCompose({ a: lam, b: C(0), c: C(0), d: C(1), conj: false }, T));
+  }
+  return rec.alt ? mobCompose(M, mobFromAffine(recFlip(sym, rec))) : M;
+}
+
+/**
+ * Motif (Koch-style) vertices: the stroke's own path, simplified to its corners. Each segment
+ * a→b gets the similarity taking the chord (first → last point) onto it.
+ */
+export function motifVerts(samples) {
+  if (!samples || samples.length < 2) return null;
+  const p0 = samples[0], pm = samples[samples.length - 1];
+  const chord = Math.hypot(pm.x - p0.x, pm.y - p0.y);
+  if (!(chord > 1e-3)) return null;
+  let tol = chord * 0.015, V = simplifyRDP(samples, tol);
+  while (V.length > 25 && tol < chord) { tol *= 1.6; V = simplifyRDP(samples, tol); }
+  return V.length >= 2 ? V.map((p) => ({ x: p.x, y: p.y })) : null;
+}
+function motifGens(V, alt) {
+  if (!V || V.length < 2) return [];
+  const p0 = V[0], pm = V[V.length - 1];
+  const ch = C(pm.x - p0.x, pm.y - p0.y);
+  const F = about(p0.x, p0.y, reflect(Math.atan2(ch[1], ch[0])));
+  const out = [];
+  for (let i = 0; i + 1 < V.length; i++) {
+    const c = cdiv(C(V[i + 1].x - V[i].x, V[i + 1].y - V[i].y), ch);
+    if (cabs(c) < 1e-6) continue;
+    const d = csub(C(V[i].x, V[i].y), cmul(c, C(p0.x, p0.y)));
+    const S = [c[0], c[1], -c[1], c[0], d[0], d[1]];
+    out.push(mobFromAffine(alt ? mul(S, F) : S));
+  }
+  return out;
 }
 
 /** Group elements that fix the point (x, y) — the local symmetry the recursion branches with. */
@@ -484,8 +641,27 @@ function stabiliser(base, x, y) {
 }
 
 /**
+ * Words of length 1…depth over the generators, each combined with every base element.
+ * outer: copy = w ∘ g (the symmetric figure is the atom); otherwise g ∘ w (each copy of the group
+ * carries the recursion of the stroke).
+ */
+function addWords(out, base, gens, depth, outer, limit) {
+  if (!gens.length) return;
+  let prev = [MOB_IDENT];
+  for (let L = 1; L <= depth; L++) {
+    const need = out.length + base.length * prev.length * gens.length;
+    if (need > limit) { out.capped = true; out.needed = need; break; }
+    const next = [];
+    for (const w of prev) for (const f of gens) next.push(mobCompose(w, f));
+    for (const w of next) for (const g of base) out.push(entry(outer ? mobCompose(w, g.mob) : mobCompose(g.mob, w), L));
+    prev = next;
+    out.levels = L;
+  }
+}
+
+/**
  * Base group combined with recursion; entries ascend by level, entry 0 = identity.
- * Array carries .levels and .capped.
+ * Array carries .levels, .capped and .hideBelow (levels below it are not drawn).
  *
  * Point groups (none / mirror / rotational / kaleidoscope / spiral) — finite, centred:
  *   nest   level L = Mᴸ ∘ g                 branch  level L = (g·M)ᴸ ∘ g
@@ -493,16 +669,39 @@ function stabiliser(base, x, y) {
  * then the group places it, so every tile gets the recursive motif:
  *   nest   level L = g ∘ Mᴸ                 branch  level L = g ∘ (M ∘ k)ᴸ,  k ∈ K = stabiliser of the centre
  * (For a finite group about its centre K = G and the branch formula reduces to the point-group one.)
+ * ifs / orbit: words over their maps, w ∘ g for point groups, g ∘ w otherwise.
+ * spiral: Mᴸ (and M⁻ᴸ when two-way) the same way.  motif: g ∘ w, w over the stroke's segment maps.
+ * @param motif simplified stroke path (motif mode only)
  */
-export function allTransforms(sym, rec, w, h) {
+export function allTransforms(sym, rec, w, h, motif = null) {
   const limit = COPY_LIMIT;
   const base = symTransforms(sym, w, h);
   const out = base.slice();
-  out.levels = 0; out.capped = false;
-  if (!rec || rec.mode === 'off' || !(rec.depth >= 1)) return out;
-  const depth = Math.max(1, Math.min(8, Math.round(rec.depth)));
+  out.levels = 0; out.capped = false; out.hideBelow = 0;
+  if (!rec || rec.mode === 'off' || !REC_MODES.includes(rec.mode)) return out;
+  const point = POINT_MODES.has(sym.mode);
+  const finish = () => { out.hideBelow = rec.show === 'last' ? out.levels : 0; return out; };
+  if (rec.mode === 'spiral') {
+    const steps = Math.max(1, Math.min(REC_MAX_STEPS, Math.round(+rec.steps || 1)));
+    const M = spiralGen(sym, rec), Mi = mobInverse(M);
+    let A = MOB_IDENT, B = MOB_IDENT;
+    for (let L = 1; L <= steps; L++) {
+      A = mobCompose(M, A); B = mobCompose(Mi, B);
+      const ws = rec.both ? [A, B] : [A];
+      const need = out.length + base.length * ws.length;
+      if (need > limit) { out.capped = true; out.needed = need; break; }
+      for (const m of ws) for (const g of base) out.push(entry(point ? mobCompose(m, g.mob) : mobCompose(g.mob, m), L));
+      out.levels = L;
+    }
+    return finish();
+  }
+  if (!(rec.depth >= 1)) return out;
+  const depth = Math.max(1, Math.min(REC_MAX_DEPTH, Math.round(rec.depth)));
+  if (rec.mode === 'ifs') { addWords(out, base, ifsGens(sym, rec), depth, point, limit); return finish(); }
+  if (rec.mode === 'orbit') { addWords(out, base, orbitGens(sym, rec), depth, point, limit); return finish(); }
+  if (rec.mode === 'motif') { addWords(out, base, motifGens(motif, rec.alt), depth, false, limit); return finish(); }
   const M = recMap(sym, rec);
-  if (POINT_MODES.has(sym.mode)) {
+  if (point) {
     if (rec.mode === 'nest') {
       let ML = MOB_IDENT;
       for (let L = 1; L <= depth; L++) {
@@ -523,7 +722,7 @@ export function allTransforms(sym, rec, w, h) {
         out.levels = L;
       }
     }
-    return out;
+    return finish();
   }
   // motif-first: R_L is the level-L recursion of the motif; the group places every element of it
   const K = rec.mode === 'branch' ? stabiliser(base, +sym.cx, +sym.cy) : [MOB_IDENT];
@@ -536,16 +735,52 @@ export function allTransforms(sym, rec, w, h) {
     R = next;
     out.levels = L;
   }
-  return out;
+  return finish();
 }
 
-/** Centres of the level-1 children (recursion anchors). */
+/** Recursion anchors: the level-1 children's centres (spiral: its two fixed points). */
 export function childCentres(sym, rec, w, h) {
-  if (!rec || rec.mode === 'off') return [];
+  if (!rec || rec.mode === 'off' || rec.mode === 'motif') return [];
+  if (rec.mode === 'spiral') { const { P, Q } = spiralPoints(sym, rec); return [P, Q]; }
+  const cx = +sym.cx, cy = +sym.cy;
+  if (rec.mode === 'ifs' || rec.mode === 'orbit') {
+    const gens = rec.mode === 'ifs' ? ifsGens(sym, rec) : orbitGens(sym, rec);
+    return gens.map((g) => mobApply(g, cx, cy));
+  }
   const M = recMap(sym, rec);
-  const c = mobApply(M, +sym.cx, +sym.cy);
+  const c = mobApply(M, cx, cy);
   if (rec.mode === 'nest') return [c];
   return symTransforms(sym, w, h).slice(0, 400).map((t) => mobApply(t.mob, c.x, c.y));
+}
+
+/** Extra guide lines for the recursion: the IFS frame, the spiral's axis. */
+export function recGuideLines(sym, rec) {
+  if (!rec || rec.mode === 'off') return [];
+  const seg = (a, b, n = 24) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+  if (rec.mode === 'ifs') {
+    const A = ifsFrame(sym, rec);
+    const P = (u, v) => ({ x: A[0] * u + A[2] * v + A[4], y: A[1] * u + A[3] * v + A[5] });
+    const c = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
+    return c.map((p, i) => ({ pts: seg(p, c[(i + 1) % 4]), kind: 'cell' }));
+  }
+  if (rec.mode === 'spiral') { const { P, Q } = spiralPoints(sym, rec); return [{ pts: seg(P, Q), kind: 'cell' }]; }
+  return [];
+}
+
+/** The seed outline of an IFS preset, in world space (for "Add seed shape"). */
+export function ifsSeed(sym, rec) {
+  const p = IFS_PRESETS[rec.ifs];
+  if (!p) return null;
+  const A = ifsFrame(sym, rec);
+  return { closed: p.seed.closed, pts: p.seed.pts.map(([u, v]) => ({ x: A[0] * u + A[2] * v + A[4], y: A[1] * u + A[3] * v + A[5] })) };
+}
+
+/** Apply an IFS preset to a recursion record (in place). */
+export function applyIfsPreset(rec, name) {
+  const p = IFS_PRESETS[name];
+  if (!p) return rec;
+  rec.ifs = name; rec.maps = presetMaps(name); rec.depth = p.depth; rec.show = p.show; rec.keep = p.show === 'last'; rec.mapSel = 0;
+  return rec;
 }
 
 export function symKey(sym, w, h) {
@@ -564,15 +799,25 @@ export function symKey(sym, w, h) {
 }
 
 export function recKey(rec) {
-  return rec && rec.mode !== 'off' ? [rec.mode, rec.depth, rec.scale, rec.offset, rec.angle, rec.twist].join('|') : 'off';
+  if (!rec || rec.mode === 'off') return 'off';
+  const k = [rec.mode, rec.alt ? 1 : 0, rec.show === 'last' ? 'L' : 'A'];
+  switch (rec.mode) {
+    case 'nest': case 'branch': k.push(rec.depth, rec.scale, rec.offset, rec.angle, rec.twist); break;
+    case 'ifs': k.push(rec.depth, rec.size, rec.turn, JSON.stringify(ifsMapsOf(rec))); break;
+    case 'orbit': k.push(rec.depth, rec.n, rec.scale, rec.offset, rec.angle, rec.twist); break;
+    case 'spiral': k.push(rec.steps, rec.both ? 1 : 0, rec.scale, rec.offset, rec.angle, rec.twist); break;
+    case 'motif': k.push(rec.depth); break;
+  }
+  return k.join('|');
 }
 
 const allCache = new Map();
-export function allTransformsCached(sym, rec, w, h) {
-  const k = symKey(sym, w, h) + '#' + recKey(rec) + '#' + (rec && rec.mode !== 'off' ? sym.cx + ',' + sym.cy : '') + '#' + COPY_LIMIT;
+export function allTransformsCached(sym, rec, w, h, motif = null) {
+  let k = symKey(sym, w, h) + '#' + recKey(rec) + '#' + (rec && rec.mode !== 'off' ? sym.cx + ',' + sym.cy : '') + '#' + COPY_LIMIT;
+  if (rec && rec.mode === 'motif') k += '#' + (motif ? motif.map((p) => p.x.toFixed(3) + ',' + p.y.toFixed(3)).join(';') : '-');
   let v = allCache.get(k);
   if (!v) {
-    v = allTransforms(sym, rec, w, h);
+    v = allTransforms(sym, rec, w, h, motif);
     v.key = k;
     if (allCache.size > 96) allCache.clear();
     allCache.set(k, v);
@@ -587,10 +832,11 @@ export function allTransformsCached(sym, rec, w, h) {
  * motif near the origin) exactly where g maps that motif. So the list is shifted by the stroke's
  * cell. (With recursion the motif maps don't commute with T_n, so the list is used as it is.)
  * @param anchor {x, y} centre of the stroke's bound
+ * @param samples the stroke's samples (needed by motif recursion, whose maps come from the stroke)
  */
 const shiftCache = new Map();
-export function transformsFor(sym, rec, w, h, anchor) {
-  const xs = allTransformsCached(sym, rec, w, h);
+export function transformsFor(sym, rec, w, h, anchor, samples = null) {
+  const xs = allTransformsCached(sym, rec, w, h, rec && rec.mode === 'motif' ? motifVerts(samples) : null);
   if (!sym || (sym.mode !== 'wallpaper' && sym.mode !== 'frieze') || (rec && rec.mode !== 'off') || !anchor) return xs;
   const { a, b } = sym.mode === 'frieze' ? friezeLattice(sym) : latticeBasis(sym);
   const det = a[0] * b[1] - a[1] * b[0];
@@ -602,7 +848,7 @@ export function transformsFor(sym, rec, w, h, anchor) {
   if (!v) {
     const T = { a: C(1), b: C(-(a[0] * ni + b[0] * nj), -(a[1] * ni + b[1] * nj)), c: C(0), d: C(1), conj: false };
     v = xs.map((t) => entry(mobCompose(t.mob, T), t.level));
-    v.levels = xs.levels; v.capped = xs.capped; v.needed = xs.needed; v.key = k;
+    v.levels = xs.levels; v.capped = xs.capped; v.needed = xs.needed; v.hideBelow = xs.hideBelow; v.key = k;
     if (shiftCache.size > 256) shiftCache.clear();
     shiftCache.set(k, v);
   }
