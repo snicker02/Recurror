@@ -1,5 +1,5 @@
 // Recurror — symmetry guides as world-space geometry (post-warp). Shared by the overlay and snapping.
-import { latticeBasis, WALLPAPER, FRIEZE, friezeFrame, hyperbolicFrame, symTransforms, mobApply, inversionCircles, childCentres } from './symmetry.js';
+import { latticeBasis, WALLPAPER, FRIEZE, friezeFrame, hyperbolicFrame, symTransforms, mobApply, inversionCircles, childCentres, recGuideLines } from './symmetry.js';
 import { warpPoint, warpActive } from './warp.js';
 
 const seg = (a, b, n) => { const out = []; for (let i = 0; i <= n; i++) out.push({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }); return out; };
@@ -120,6 +120,7 @@ export function buildGuides(sym, rec, warp, W, H) {
     }
   }
   for (const p of childCentres(sym, rec, W, H)) points.push({ x: p.x, y: p.y, kind: 'anchor' });
+  for (const l of recGuideLines(sym, rec)) lines.push(l);
 
   // dedupe points
   const uniq = new Map();

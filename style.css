@@ -93,6 +93,11 @@ p.hint { margin: 6px 0 0; line-height: 1.4; }
 .row > input[type=checkbox] { justify-self: start; }
 .row output { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 11px; }
 .row[hidden] { display: none; }
+.row.ifsmap > select { grid-column: 2; }
+.row.ifsmap .pm { display: flex; gap: 3px; }
+.row.ifsmap .pm button { flex: 1; padding: 2px 0; min-width: 0; }
+.ifsmap[hidden], .ifsmaps[hidden] { display: none; }
+.ifsmaps { border-left: 2px solid var(--line, #333); padding-left: 6px; margin: 4px 0; }
 input[type=range] { width: 100%; accent-color: var(--accent); }
 input[type=color] { height: 24px; padding: 0 2px; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; width: 100%; }
 .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

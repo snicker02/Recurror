@@ -1,7 +1,7 @@
 // Recurror — recursive mirror drawing with splines. App wiring, tools, UI.
 import { initPanelTabs } from './engine/tabs.js';
 import { floodRegion, traceRegion, keyhole } from './engine/bucket.js';
-import { Renderer } from './engine/renderer.js';
+import { Renderer, levelWidth } from './engine/renderer.js';
 import { drawOverlay, viewPoint, xformHandles } from './engine/overlay.js';
 import { parseDocText, looksLikeDocText } from './engine/importtext.js';
 import { cutByCapsules, offsetPolyline, simplifyRDP, pointInPoly } from './engine/pathops.js';
@@ -11,14 +11,15 @@ import {
   newDocument, makeStroke, touch, normaliseDoc, serialise, History,
   defaultStyle, defaultFill, defaultShape, defaultLayer, nextRev, newId, syncGroup,
 } from './engine/document.js';
-import { defaultSym, defaultRec, allTransformsCached, transformsFor, mobInverse, mobApply, mobScaleAt, hyperbolicValid, copyLimit, cropDomain, cropKeeps, symKey, CROP_MODES } from './engine/symmetry.js';
+import { defaultSym, defaultRec, allTransformsCached, transformsFor, mobInverse, mobApply, mobScaleAt, hyperbolicValid, copyLimit, cropDomain, cropKeeps, symKey, CROP_MODES,
+  IFS_PRESETS, IFS_MAX_MAPS, ifsMapsOf, ifsSeed, applyIfsPreset, motifVerts } from './engine/symmetry.js';
 import { defaultWarp, warpActive, warpInverse, warpPoint, WARPS, WARP_LABELS } from './engine/warp.js';
 import { simplify, nearestOnPolyline, pointInPolygon } from './engine/spline.js';
 import { getSamples, isClosed, boundCircle } from './engine/geometry.js';
 import { guidesCached, snapTo } from './engine/guides.js';
 import { gridOf, gridSnapTargets, perspectiveLines, defaultVPs } from './engine/grid.js';
 
-export const VERSION = '2.20.0';
+export const VERSION = '2.21.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -374,6 +375,7 @@ function refreshPanel() {
     opt.value = `${doc.width}x${doc.height}`; opt.textContent = `${doc.width} × ${doc.height}`;
     ds.appendChild(opt); ds.value = opt.value;
   }
+  refreshIfs();
   updateVisibility();
   updateSelectionInfo();
   updateInfo();
@@ -393,11 +395,17 @@ function updateVisibility() {
 
 function updateInfo() {
   const sym = activeSym(), rec = activeRec();
-  const xs = allTransformsCached(sym, rec, doc.width, doc.height);
+  const motif = rec && rec.mode === 'motif' ? (primary ? motifVerts(getSamples(primary)) : null) : null;
+  const xs = allTransformsCached(sym, rec, doc.width, doc.height, motif);
   const recEl = $('#recInfo');
   if (!rec || rec.mode === 'off') recEl.textContent = '';
-  else {
-    recEl.textContent = `${xs.length.toLocaleString()} copies per stroke across ${xs.levels + 1} level${xs.levels ? 's' : ''}.`;
+  else if (rec.mode === 'motif' && !motif) {
+    recEl.textContent = primary ? 'This stroke has no length between its ends (a closed loop?) — motif needs an open stroke.'
+      : 'Each stroke uses its own shape as the motif: draw one, or select one to see its copy count.';
+  } else {
+    const shown = xs.hideBelow ? xs.filter((t) => t.level >= xs.hideBelow).length : xs.length;
+    recEl.textContent = `${shown.toLocaleString()} copies per stroke across ${xs.hideBelow ? 'the deepest of ' : ''}${xs.levels + 1} level${xs.levels ? 's' : ''}`
+      + (rec.mode === 'motif' ? ` (${motif.length - 1} segment${motif.length > 2 ? 's' : ''} in this stroke).` : '.');
     if (xs.capped) {
       const tip = sym.mode === 'wallpaper' || sym.mode === 'frieze' ? 'larger cells, a smaller group or less depth'
         : sym.mode === 'hyperbolic' ? 'a lower tiling depth or less recursion depth' : 'less depth';
@@ -443,7 +451,7 @@ function updateSelectionInfo() {
   $('#moveLayer').disabled = !on;
   if (!on) { info.textContent = 'Nothing selected — Edit (V): click a stroke, Shift-click to add, drag to box-select. The panel edits the whole selection.'; return; }
   const g = primary && primary.group ? doc.groups.find((x) => x.id === primary.group) : null;
-  const copies = allTransformsCached(primary.sym, primary.rec, doc.width, doc.height).length;
+  const copies = transformsFor(primary.sym, primary.rec, doc.width, doc.height, null, getSamples(primary)).length;
   info.textContent = `${selection.length} selected` + (g ? ` · grouped (${doc.strokes.filter((s) => s.group === g.id).length} strokes share symmetry/recursion/warp)` : '') +
     ` · primary has ${primary.points.length} points, ${copies} copies`;
   const ml = $('#moveLayer');
@@ -451,7 +459,82 @@ function updateSelectionInfo() {
   ml.value = primary.layer;
 }
 
+// ---- fractal (IFS) maps: an editor for the list in rec.maps ----
+/** Every recursion record the panel edits: the template, the selection and their groups. */
+function recTargets() {
+  const out = [tpl.rec];
+  for (const s of selection) out.push(s.rec);
+  for (const gid of new Set(selection.map((s) => s.group).filter(Boolean))) {
+    const g = doc.groups.find((x) => x.id === gid);
+    if (!g) continue;
+    out.push(g.rec);
+    for (const s of doc.strokes) if (s.group === gid) out.push(s.rec);
+  }
+  return [...new Set(out)];
+}
+function setRec(fields) {
+  for (const r of recTargets()) Object.assign(r, clone(fields));
+  updateInfo(); updateSelectionInfo();
+  dirty = true;
+}
+function refreshIfs() {
+  const rec = activeRec();
+  if (!rec) return;
+  const maps = ifsMapsOf(rec);
+  const i = Math.max(0, Math.min(maps.length - 1, Math.round(+rec.mapSel || 0)));
+  const ps = $('#ifsPreset');
+  ps.value = IFS_PRESETS[rec.ifs] ? rec.ifs : 'custom';
+  const sel = $('#ifsMapSel');
+  if (sel.options.length !== maps.length) sel.replaceChildren(...maps.map((_, k) => Object.assign(document.createElement('option'), { value: k, textContent: `${k + 1} of ${maps.length}` })));
+  sel.value = String(i);
+  $('#ifsAdd').disabled = maps.length >= IFS_MAX_MAPS;
+  $('#ifsDel').disabled = maps.length <= 1;
+  for (const el of $$('[data-ifs]')) {
+    const v = maps[i][el.dataset.ifs];
+    if (el.type === 'checkbox') el.checked = !!v;
+    else {
+      if (document.activeElement !== el) el.value = String(v);
+      const out = el.parentElement.querySelector('output');
+      if (out) out.textContent = fmt(+v, el);
+    }
+  }
+}
+function bindIfs() {
+  const ps = $('#ifsPreset');
+  for (const [k, p] of Object.entries(IFS_PRESETS)) ps.appendChild(Object.assign(document.createElement('option'), { value: k, textContent: p.label }));
+  ps.appendChild(Object.assign(document.createElement('option'), { value: 'custom', textContent: 'Custom' }));
+  ps.addEventListener('change', () => {
+    if (!IFS_PRESETS[ps.value]) { setRec({ ifs: 'custom' }); return; }
+    setRec(applyIfsPreset({}, ps.value));
+    refreshPanel(); commit();
+  });
+  $('#ifsMapSel').addEventListener('change', (e) => { setRec({ mapSel: +e.target.value }); refreshIfs(); });
+  const editMaps = (fn, sel) => {
+    const rec = activeRec();
+    const maps = ifsMapsOf(rec);
+    const i = Math.max(0, Math.min(maps.length - 1, Math.round(+rec.mapSel || 0)));
+    fn(maps, i);
+    setRec({ maps, ifs: 'custom', mapSel: sel ?? Math.min(i, maps.length - 1) });
+  };
+  $('#ifsAdd').addEventListener('click', () => {
+    editMaps((maps, i) => { if (maps.length < IFS_MAX_MAPS) maps.push({ ...maps[i], x: -maps[i].x || 0.3, y: maps[i].y }); }, ifsMapsOf(activeRec()).length);
+    refreshIfs(); commit();
+  });
+  $('#ifsDel').addEventListener('click', () => {
+    editMaps((maps, i) => { if (maps.length > 1) maps.splice(i, 1); });
+    refreshIfs(); commit();
+  });
+  for (const el of $$('[data-ifs]')) {
+    el.addEventListener('input', () => {
+      editMaps((maps, i) => { maps[i][el.dataset.ifs] = el.type === 'checkbox' ? el.checked : parseFloat(el.value); });
+      refreshIfs();
+    });
+    el.addEventListener('change', () => commit());
+  }
+}
+
 function bindPanel() {
+  bindIfs();
   for (const el of $$('[data-bind]')) {
     el.addEventListener('input', () => {
       const v = readEl(el);
@@ -607,6 +690,12 @@ function inverses(xs) {
   return v;
 }
 
+/** A copy's line width relative to the stroke's (local units): width per level, and kept widths. */
+function lineScale(rec, L, sc) {
+  if (!rec || rec.mode === 'off') return 1;
+  return levelWidth(rec, L) / (rec.keep ? Math.max(1e-6, sc) : 1);
+}
+
 const boundCache = new Map();
 function bound(s) {
   const c = boundCache.get(s.id);
@@ -633,7 +722,7 @@ function hitTest(wx, wy, slopPx = 5) {
   for (const s of strokesTopFirst()) {
     if (!editable(s)) continue;
     const crop = s.sym.crop ? cropOf(s) : null;     // parts cut away by Crop to cell aren't there to hit
-    const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s));
+    const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s), getSamples(s));
     const inv = inverses(xs);
     let pre = { x: wx, y: wy }, ws = 1;
     if (warpActive(s.warp)) {
@@ -650,11 +739,12 @@ function hitTest(wx, wy, slopPx = 5) {
     const hwLocal = s.style.mode === 'none' ? 0 : s.style.width * 0.5 * wmax;
     const sm = getSamples(s);
     for (let k = 0; k < xs.length; k++) {
+      if (xs[k].level < (xs.hideBelow || 0)) continue;   // levels not drawn (deepest-only recursion)
       const l = mobApply(inv[k], pre.x, pre.y);
       if (crop && !cropKeeps(crop, l.x, l.y)) continue;
       const sc = mobScaleAt(xs[k].mob, l.x, l.y) * ws;
       if (!(sc > 1e-9)) continue;
-      const tol = hwLocal + slop / sc;
+      const tol = hwLocal * lineScale(s.rec, xs[k].level, sc) + slop / sc;
       if (Math.hypot(l.x - b.x, l.y - b.y) > b.r + tol) continue;
       const near = nearestOnPolyline(sm, l.x, l.y, closed);
       if (near.d <= tol || (hasFill && pointInPolygon(sm, l.x, l.y))) return { stroke: s, k, inv: inv[k], near, body: near.d <= tol };
@@ -678,10 +768,11 @@ function strokesBox(list) {
     for (const p of s.points) wmax = Math.max(wmax, p.w ?? 1);
     const hw = s.style.mode === 'none' ? 0 : s.style.width * 0.5 * wmax;
     const lattice = s.sym.mode === 'wallpaper' || s.sym.mode === 'frieze';
-    const xs = lattice ? [{ mob: null }] : transformsFor(s.sym, s.rec, doc.width, doc.height, bound(s));
+    const xs = lattice ? [{ mob: null }] : transformsFor(s.sym, s.rec, doc.width, doc.height, bound(s), getSamples(s));
     const cstep = Math.max(1, Math.floor(xs.length / 4000));
     const b = bound(s);
     for (let k = 0; k < xs.length; k += cstep) {
+      if (xs[k].level < (xs.hideBelow || 0)) continue;   // levels not drawn (deepest-only recursion)
       const m = xs[k].mob;
       const sc = m ? mobScaleAt(m, b.x, b.y) : 1;
       if (!(sc > 1e-3)) continue;
@@ -779,7 +870,7 @@ function xformApply(make) {
 /** The eraser's sweep a→b (world) as capsules in a stroke's own coordinates, one per copy it reaches. */
 function eraserCaps(s, a, b, rW) {
   const crop = s.sym.crop ? cropOf(s) : null;
-  const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s));
+  const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s), getSamples(s));
   const inv = inverses(xs);
   let pa = a, pb = b, ws = 1;
   if (warpActive(s.warp)) {
@@ -791,11 +882,12 @@ function eraserCaps(s, a, b, rW) {
   const hw = s.style.mode === 'none' ? 0 : s.style.width * 0.5;
   const caps = [];
   for (let k = 0; k < xs.length; k++) {
+    if (xs[k].level < (xs.hideBelow || 0)) continue;   // levels not drawn (deepest-only recursion)
     const la = mobApply(inv[k], pa.x, pa.y), lb = mobApply(inv[k], pb.x, pb.y);
     if (crop && !cropKeeps(crop, la.x, la.y) && !cropKeeps(crop, lb.x, lb.y)) continue;
     const sc = mobScaleAt(xs[k].mob, la.x, la.y) * ws;
     if (!(sc > 1e-9)) continue;
-    const r = rW / sc + hw;
+    const r = rW / sc + hw * lineScale(s.rec, xs[k].level, sc);
     const dx = lb.x - la.x, dy = lb.y - la.y, L2 = dx * dx + dy * dy;
     const t = L2 > 0 ? Math.max(0, Math.min(1, ((bd.x - la.x) * dx + (bd.y - la.y) * dy) / L2)) : 0;
     if (Math.hypot(bd.x - la.x - t * dx, bd.y - la.y - t * dy) > bd.r + r) continue;
@@ -857,12 +949,13 @@ function lassoSelect(poly, additive) {
   for (const s of doc.strokes) {
     if (!editable(s)) continue;
     const crop = s.sym.crop ? cropOf(s) : null;
-    const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s));
+    const xs = transformsFor(s.sym, s.rec, doc.width, doc.height, crop ? { x: crop.c[0], y: crop.c[1] } : bound(s), getSamples(s));
     const sm = getSamples(s);
     const step = Math.max(1, Math.floor(sm.length / 32));
     const cstep = Math.max(1, Math.floor(xs.length / 2000));
     let hit = false;
     for (let k = 0; k < xs.length && !hit; k += cstep) {
+      if (xs[k].level < (xs.hideBelow || 0)) continue;   // levels not drawn (deepest-only recursion)
       for (let i = 0; i < sm.length; i += step) {
         if (crop && !cropKeeps(crop, sm[i].x, sm[i].y)) continue;
         let q = mobApply(xs[k].mob, sm[i].x, sm[i].y);
@@ -1757,6 +1850,18 @@ const actions = {
   },
   open() { $('#fileInput').click(); },
   importText() { importTextDialog(); },
+  recSeed() {
+    const rec = tpl.rec;
+    const seed = rec.mode === 'ifs' ? ifsSeed(tpl.sym, rec) : null;
+    if (!seed) { flashHint('Seed shapes come with the presets — pick one first (Custom maps use whatever you draw).'); return; }
+    const t = { ...tpl, shape: Object.assign(clone(tpl.shape), { spline: 'linear', closed: seed.closed }) };
+    const s = makeStroke(seed.pts, t, activeLayer().id);
+    s.shape.closed = seed.closed;
+    doc.strokes.push(s);
+    commit();
+    setSelection([s], s);
+    if (tpl.sym.mode !== 'none') flashHint('Seed added. With symmetry on, every copy of the fractal carries the symmetric figure — set Symmetry to None for the classic shape.');
+  },
   save() { download(new Blob([serialise(doc, { refSrc: ui.refSave && refPic && doc.ref ? refPic.src : null })], { type: 'application/json' }), `recurror-${stamp()}.json`); },
   echo() {
     const list = selection.filter((s) => !s.bucket && s.points.length >= 2);

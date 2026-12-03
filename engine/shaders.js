@@ -99,6 +99,8 @@ uniform float u_zScale;       // slice half-width; sign: + later part nearer, âˆ
 uniform float u_weaveOn;      // 1 = depth from the weave height profile
 attribute float i_idx;        // per copy: draw-order index in [0, 1)
 uniform float u_softZ;        // 1 = translucent wash: one depth per copy, so a copy paints each pixel once
+uniform float u_wScale;       // line width factor of this recursion level
+uniform float u_wKeep;        // 1 = lines keep the stroke's own width in every copy (ignore the copy's scale)
 
 varying vec2 v_dc;
 varying float v_hw;
@@ -120,7 +122,8 @@ void main() {
   float det = abs(J[0][0] * J[1][1] - J[1][0] * J[0][1]);
   float sl = sqrt(max(det, 1e-12));
   float pad = u_pxWorld / sl;                  // ~1 device pixel in local units
-  float e = a_hw + pad;
+  float hwL = a_hw * u_wScale * (u_wKeep > 0.5 ? 1.0 / sl : 1.0);
+  float e = hwL + pad;
   vec2 p = warpP(w0) + J * (a_ext * e);
   vec3 c = u_view * vec3(p, 1.0);
   // depth ranges leave headroom for the per-pixel centre-distance term (u_unionZ) added in the fragment shader
@@ -131,7 +134,7 @@ void main() {
   v_cl = a_pos + a_ext * e;
   v_ink = a_ink;
   v_wp = p;
-  v_hw = a_hw;
+  v_hw = hwL;
   v_pad = pad;
   v_along = a_along;
   vec2 T = a_tan;

@@ -207,16 +207,47 @@
         <select data-bind="rec.mode">
           <option value="off">Off</option>
           <option value="nest">Nest (inside itself)</option>
-          <option value="branch">Branch (fractal)</option>
+          <option value="branch">Branch (tree)</option>
+          <option value="ifs">Fractal (multi-map)</option>
+          <option value="orbit">Orbit (fractal flower)</option>
+          <option value="spiral">Double spiral (Möbius)</option>
+          <option value="motif">Motif (Koch-style)</option>
         </select></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Depth</label><input type="range" min="1" max="8" step="1" data-bind="rec.depth"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Scale</label><input type="range" min="0.05" max="1.2" step="0.005" data-bind="rec.scale"><output></output></div>
+      <div class="row" data-show="rec.mode=ifs"><label>Preset</label><select id="ifsPreset" title="Classic fractals: each one sets the maps, depth and which levels show"></select></div>
+      <div class="btns" data-show="rec.mode=ifs"><button data-act="recSeed" title="Add the preset's starting shape (triangle, square, line…) as a stroke, placed in the fractal's frame">Add seed shape</button></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|motif"><label>Depth</label><input type="range" min="1" max="12" step="1" data-bind="rec.depth"><output></output></div>
+      <div class="row" data-show="rec.mode=orbit"><label title="Copies in each ring">Count</label><input type="range" min="2" max="12" step="1" data-bind="rec.n"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Copies each way along the spiral">Steps</label><input type="range" min="1" max="60" step="1" data-bind="rec.steps"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Scale</label><input type="range" min="0.05" max="1.2" step="0.005" data-bind="rec.scale"><output></output></div>
       <div class="row" data-show="rec.mode=nest|branch"><label>Offset</label><input type="range" min="0" max="1500" step="1" data-bind="rec.offset"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Direction</label><input type="range" min="0" max="360" step="0.5" data-bind="rec.angle"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Twist</label><input type="range" min="-180" max="180" step="0.5" data-bind="rec.twist"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Fade</label><input type="range" min="0" max="1" step="0.01" data-bind="rec.fade"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Hue shift</label><input type="range" min="-180" max="180" step="1" data-bind="rec.hue"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Layering</label>
+      <div class="row" data-show="rec.mode=orbit"><label title="Radius of the ring">Ring radius</label><input type="range" min="0" max="1500" step="1" data-bind="rec.offset"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Distance between the two points the copies spiral out of and into">Separation</label><input type="range" min="0" max="2000" step="1" data-bind="rec.offset"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Direction</label><input type="range" min="0" max="360" step="0.5" data-bind="rec.angle"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Twist</label><input type="range" min="-180" max="180" step="0.5" data-bind="rec.twist"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Spiral into both points (otherwise only towards the second)">Both ways</label><input type="checkbox" data-bind="rec.both"></div>
+      <div class="row" data-show="rec.mode=ifs"><label title="Half the width of the fractal's frame">Size</label><input type="range" min="40" max="1500" step="1" data-bind="rec.size"><output></output></div>
+      <div class="row" data-show="rec.mode=ifs"><label title="Turn the whole fractal">Turn</label><input type="range" min="-180" max="180" step="0.5" data-bind="rec.turn"><output></output></div>
+      <div class="ifsmaps" data-show="rec.mode=ifs">
+        <div class="row ifsmap"><label>Map</label><select id="ifsMapSel" title="Which map to edit"></select>
+          <span class="pm"><button id="ifsAdd" title="Add a map (up to 8)">+</button><button id="ifsDel" title="Remove this map">−</button></span></div>
+        <div class="row"><label title="Where this map puts its copy (frame units)">X</label><input type="range" min="-1.5" max="1.5" step="0.005" data-ifs="x"><output></output></div>
+        <div class="row"><label>Y</label><input type="range" min="-1.5" max="1.5" step="0.005" data-ifs="y"><output></output></div>
+        <div class="row"><label>Scale</label><input type="range" min="0.05" max="0.95" step="0.005" data-ifs="s"><output></output></div>
+        <div class="row"><label>Turn</label><input type="range" min="-180" max="180" step="0.5" data-ifs="r"><output></output></div>
+        <div class="row"><label title="Reflect this map's copy">Mirror</label><input type="checkbox" data-ifs="m"></div>
+      </div>
+      <p class="hint" data-show="rec.mode=motif">Every segment of a stroke, corner to corner, is replaced by a smaller copy of the whole stroke, level after level. Draw a zig-zag or a bump with the pen or polyline: its first and last points are the ends each copy joins.</p>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Line width at each level, relative to the level above (1 = no change)">Width / level</label><input type="range" min="0.25" max="2.5" step="0.01" data-bind="rec.width"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Lines keep the stroke's own width at every level instead of shrinking with the copies (needed when only the deepest level shows)">Keep width</label><input type="checkbox" data-bind="rec.keep"></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Mirror every other level: woven and meander looks">Alternate flip</label><input type="checkbox" data-bind="rec.alt"></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Show</label>
+        <select data-bind="rec.show">
+          <option value="all">All levels</option>
+          <option value="last">Deepest level only</option>
+        </select></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Fade</label><input type="range" min="0" max="1" step="0.01" data-bind="rec.fade"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Hue shift</label><input type="range" min="-180" max="180" step="1" data-bind="rec.hue"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Layering</label>
         <select data-bind="rec.layer">
           <option value="mixed">Interleaved</option>
           <option value="above">Children on top</option>

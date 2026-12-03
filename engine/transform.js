@@ -43,7 +43,8 @@ export function transformPlacement(sym, rec, warp, S) {
   }
   if (rec) {
     if (Number.isFinite(+rec.offset)) rec.offset = +rec.offset * k;
-    if (dA) rec.angle = wrap((+rec.angle || 0) - dA);
+    if (Number.isFinite(+rec.size)) rec.size = +rec.size * k;            // fractal frame
+    if (dA) { rec.angle = wrap((+rec.angle || 0) - dA); rec.turn = wrap((+rec.turn || 0) - dA); }
   }
   if (warp && Number.isFinite(+warp.scale)) warp.scale = +warp.scale * k;
 }
