@@ -1,5 +1,4 @@
 // Recurror — recursive mirror drawing with splines. App wiring, tools, UI.
-import { initPanelTabs } from './engine/tabs.js';
 import { floodRegion, traceRegion, keyhole } from './engine/bucket.js';
 import { Renderer, levelWidth } from './engine/renderer.js';
 import { drawOverlay, viewPoint, xformHandles } from './engine/overlay.js';
@@ -19,7 +18,7 @@ import { getSamples, isClosed, boundCircle } from './engine/geometry.js';
 import { guidesCached, snapTo } from './engine/guides.js';
 import { gridOf, gridSnapTargets, perspectiveLines, defaultVPs } from './engine/grid.js';
 
-export const VERSION = '2.21.1';
+export const VERSION = '3.0.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -34,7 +33,6 @@ const stage = $('#stage');
 const octx = ovCanvas.getContext('2d');
 
 let renderer = null;
-let panelTabs = null;         // phone tab layout (engine/tabs.js)
 try { renderer = new Renderer(glCanvas); renderer.onAsset = () => { dirty = true; }; }
 catch (err) {
   const box = $('#glError');
@@ -298,6 +296,7 @@ function restore(d) {
 function updateUndo() {
   $('#btnUndo').disabled = !history.canUndo();
   $('#btnRedo').disabled = !history.canRedo();
+  if (window.__kit) window.__kit.syncHistory();
 }
 
 // ---------------------------------------------------------------------------
@@ -390,6 +389,8 @@ function updateVisibility() {
       const src = getSource(root);
       return src && list.split('|').includes(String(src[key]));
     });
+    // a tool's own section (Eraser, Shape, Lasso, Bucket) is a kit section: hide it in the rail too
+    if (el.tagName === 'DETAILS' && el.id && window.__kit) window.__kit.setSectionHidden(el.id, el.hidden);
   }
 }
 
@@ -631,9 +632,9 @@ function setTool(t) {
   const was = ui.tool;
   ui.tool = t;
   updateVisibility();
-  // on a phone, picking a tool with its own settings opens their tab
+  // picking a tool with its own settings opens their palette (their tab on a phone)
   const toolSection = { bucket: '#bucketSection', erase: '#eraseSection', shape: '#shapeSection', lasso: '#lassoSection' }[t];
-  if (toolSection && was !== t && panelTabs && document.body.classList.contains('tabbed')) panelTabs.show($(toolSection));
+  if (toolSection && was !== t && window.__kit) window.__kit.openSection(toolSection.slice(1), true);
   for (const b of $$('#tools button')) b.classList.toggle('active', b.dataset.tool === t);
   hover = null; handleHot = -1; widthHot = -1; xformHot = -1; snapShow = null;
   updateCursorClass();
@@ -2442,7 +2443,6 @@ function boot() {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', () => { spaceDown = false; updateCursorClass(); });
 
-  panelTabs = initPanelTabs($('#panel'));
   new ResizeObserver(() => resize()).observe(stage);
   resize();
   fitView();
@@ -2468,6 +2468,7 @@ function boot() {
     loadText: (t) => { const d = normaliseDoc(parseDocText(t).doc); loadDoc(d); },
     get xbox() { return xformBox(); }, get xboxHandles() { const b = xformBox(); return b ? xformHandles(b, (x) => x * view.zoom + view.panX, (y) => y * view.zoom + view.panY, COARSE) : null; },
     redraw: () => { dirty = true; draw(); },
+    exportCanvas: (scale) => renderer.exportCanvas(doc, scale, ui.transparent),   // for kit-glue.js
   };
 }
 

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recurror — recursive symmetric spline drawing</title>
+<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
+<script src="https://snicker02.github.io/snicker-kit.js"></script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
   <meta name="application-name" content="Recurror">
@@ -116,7 +118,7 @@
 
     <details open>
       <summary>Layers</summary>
-      <div id="layersList"></div>
+      <div id="layersList" data-sk="keep"></div>
       <div class="btns">
         <button data-act="layerAdd" title="New layer above the active one">＋ Layer</button>
         <button data-act="layerUp" title="Move active layer up">▲</button>
@@ -515,6 +517,7 @@
 </footer>
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
-<script type="module" src="main.js"></script>
+<script type="module" src="main.js?v=3.0.0"></script>
+<script type="module" src="kit-glue.js?v=3.0.0"></script>
 </body>
 </html>
