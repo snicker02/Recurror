@@ -31,7 +31,7 @@ engine/
   guides.js         symmetry guides as world geometry; snapping
   bucket.js         paint bucket: flood fill, contour trace, keyhole polygon
   noise.js          seeded value noise for brush jitter and wobble
-  tabs.js           phone layout: panel sections as tabs under the drawing
+  (kit-glue.js)     desktop palettes + phone tabs on snicker-kit (shared, from the site root)
   grid.js           drawing grid: overlay drawing and snap targets
   importtext.js     document from pasted text (repairs chat / notes damage)
   pathops.js        eraser cuts, echo offsets (fold-free), simplification
@@ -272,6 +272,7 @@ Files are saved as JSON with format `recurror-doc`, version 2. Recurror v1 and S
 
 ## Changelog
 
+- **3.0.0** — Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the artwork (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The tool strip and status line sit on the drawing; a tool with its own settings (Eraser, Shape, Lasso, Bucket) shows its palette only while it is the active tool. New, Save, Fit, Snap, Guides and Grid are in the top bar; Import text, Demo and Clear layer are in a File section; Transparent export moved to Document.
 - **2.21.1**: Knot layers and Weave overlap with recursion: each recursion copy is now its own strand (up to 600 drawn copies), instead of every copy sharing one height profile. A shared profile only works for symmetry copies; recursion copies of different sizes crossing at unrelated places made it flip every few pixels, which showed as striped shading. Also: the Add seed shape button no longer shows outside Fractal mode.
 - **2.21.0**: New recursion modes: **Fractal** (multi-map IFS) with an editor for up to 8 maps and presets (Sierpinski triangle and carpet, Vicsek cross, fern, Heighway dragon, Koch curve, H-tree, Pythagoras tree) plus **Add seed shape**; **Orbit** (fractal flowers); **Double spiral** (two-point Möbius spiral); **Motif** (Koch-style: each segment replaced by the whole stroke). For every mode: **Width / level**, **Keep width**, **Alternate flip** and **Show deepest level only**. Depth now goes to 12. Enlarge / Shrink / Rotate also scale and turn the fractal frame.
 - **2.20.0**: More grids: Triangular, true Isometric, Hexagonal, Log-polar, Spirals, Composition (thirds, golden sections, golden spiral) and Perspective with 1–5 draggable vanishing points (pen, line and freehand strokes snap their direction to them). Grid angle and opacity, and a **Snap strength** control (reach and a soft pull). Older documents' 'iso' grid, which drew triangles, loads as Triangular.
