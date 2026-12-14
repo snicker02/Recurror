@@ -218,3 +218,10 @@ body.tabbed #stage > #status .credit, body.tabbed #stage > #status #stats { disp
 .sk-legacy .row { min-height: 0; }
 .sk-legacy .btns { margin: 0; }
 .sk-legacy #layersList, .sk-legacy p.hint, .sk-legacy .ifsmaps { grid-column: 1 / -1; }
+
+/* loop video: progress badge on the drawing (click to stop) */
+#recBadge { position: absolute; top: 10px; right: 10px; z-index: 30; display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px;
+  border: 0; border-radius: 999px; background: rgba(185, 28, 28, 0.92); color: #fff; font: 600 12px/1 system-ui, sans-serif; cursor: pointer; }
+#recBadge[hidden] { display: none; }
+#recBadge .dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: recBlink 1s steps(2) infinite; }
+@keyframes recBlink { 50% { opacity: 0.25; } }

@@ -49,14 +49,15 @@ function start() {
   $('panel').prepend(file);
   const title = (d) => { const c = d.querySelector(':scope > summary').cloneNode(true); c.querySelectorAll('.hint').forEach((h) => h.remove()); return c.textContent.trim(); };
   const ICONS = { File: 'open', Eraser: 'heal', Shape: 'shape', Lasso: 'curve', Bucket: 'color', Layers: 'layers', Symmetry: 'swap', Recursion: 'sparkle',
-    Warp: 'warp', Spline: 'curve', Stroke: 'brush', Brush: 'brush', Fill: 'color', Light: 'light', Document: 'preset', 'Reference picture': 'crop', Selection: 'tidy' };
+    Warp: 'warp', Spline: 'curve', Stroke: 'brush', Brush: 'brush', Fill: 'color', Light: 'light', Document: 'preset', 'Reference picture': 'crop', Selection: 'tidy',
+    '3D': 'camera', '3D brush': 'render', Video: 'anim' };
   const sections = [...document.querySelectorAll('#panel > details')].map((d, i) => {
     if (!d.id) d.id = 'sec' + i;
     const t = title(d);
     return { id: d.id, title: t, icon: ICONS[t] || 'dot', el: d };
   });
   const kit = window.SnickerKit.create({
-    app: 'Recurror', version: '3.0.0',
+    app: 'Recurror', version: '3.1.0',
     viewer: stage,
     sections,
     presets: false,
@@ -67,18 +68,20 @@ function start() {
     },
     export: {
       formats: ['png', 'jpg', 'webp'], maxSize: 8192,
+      // loop video: every frame rendered at the Video section's size, FPS and quality
+      extra: [{ label: 'Record one loop · MP4', icon: 'anim', run: () => R.recordLoop('mp4') }, { label: 'Record one loop · WebM', icon: 'anim', run: () => R.recordLoop('webm') }],
       source: () => [R.doc.width, R.doc.height],
       run: async (o) => {
         try {
           const d = R.doc, s = Math.max(o.w / d.width, o.h / d.height);
-          const c = R.exportCanvas(s);
+          const c = R.is3D ? R.exportView3D(o.w, o.h) : R.exportCanvas(s);   // the 3D view renders at the picked size
           await skSave(skFit(c, o.w, o.h), o, 'recurror'); kit.toast('Saved ' + o.w + ' × ' + o.h);
         } catch (e) { kit.toast('Export failed: ' + e.message); }
       }
     },
     keys: [['B P V W C K E U L H', 'Tools: draw, pen, edit, width, centre, bucket, erase, shape, lasso, pan'], ['S / G / #', 'Snap, guides, grid'], ['F', 'Fit the view'],
       ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'], ['Ctrl+S / Ctrl+O', 'Save / open a .json document'], ['Ctrl+G', 'Group the selection']],
-    about: 'Symmetry drawing with spline strokes, shading and recursion: draw on the left tool strip, then shape every copy with Symmetry, Recursion and Warp, and style it under Stroke, Brush, Fill and Light. Created with help from Claude AI.'
+    about: 'Symmetry drawing with spline strokes, shading and recursion: draw on the left tool strip, then shape every copy with Symmetry, Recursion and Warp, and style it under Stroke, Brush, Fill and Light. 3D: give layers repeats behind, turn on the 3D view to see them as sheets in depth (hand tool, right drag or two fingers turn it) and draw facing the view; 3D brush adds height and extrusion; Video records a seamless loop as MP4 or WebM. Created with help from Claude AI.'
   });
   window.__kit = kit;
   ['new', 'save', 'fit'].forEach((a) => kit.addTop(act(a)));

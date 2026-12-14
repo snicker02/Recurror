@@ -17,8 +17,10 @@ import { simplify, nearestOnPolyline, pointInPolygon } from './engine/spline.js'
 import { getSamples, isClosed, boundCircle } from './engine/geometry.js';
 import { guidesCached, snapTo } from './engine/guides.js';
 import { gridOf, gridSnapTargets, perspectiveLines, defaultVPs } from './engine/grid.js';
+import { camera as camera3D, coverView, facingPlane, sheetModel, sheetMat, pickOnSheet, toScreen as sheetToNdc, planeModel, wrap180, D3_DEFAULTS } from './engine/space.js';
+import { Recorder, recordingSupport } from './engine/recorder.js';
 
-export const VERSION = '3.0.0';
+export const VERSION = '3.1.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -50,7 +52,9 @@ const tpl = {
 const ui = { bucketCrop: false, bucketTol: 40, bucketGap: 3, bucketSym: true, bucketUnder: true, tool: 'draw', tapPoints: true, joinEnds: true, showGuides: true, snap: false, smooth: 2.5, stabilize: 0.3, exportScale: 1, transparent: false ,
   eraseSize: 14, eraseAll: false, shape: 'ellipse', shapeSides: 6, shapeInner: 0.45, shapeTurns: 3, shapeSweep: 180,
   lassoMode: 'select', echoN: 2, echoGap: 1.6, echoSide: 'both', refSave: true,
-  gridSnap: 0.35, vpEdit: false };
+  gridSnap: 0.35, vpEdit: false,
+  // loop video (Video section / Export panel)
+  loopMotion: 'sway', loopLen: 6, recSize: '1080', recFps: '30', recQ: 'auto', recMbps: 40 };
 // the bucket's own fill style (Bucket panel, bound as bfill.*); ui.bucketCol stays as a shorthand for colour A
 ui.bucketFill = { mode: 'flat', colA: '#000000', colB: '#7dd3fc', angle: 90, scale: 24, thick: 0.4, lit: false, opacity: 1 };
 Object.defineProperty(ui, 'bucketCol', { get: () => ui.bucketFill.colA, set: (v) => { ui.bucketFill.colA = v; }, enumerable: true });
@@ -115,7 +119,8 @@ const TOUCH_HINTS = {
 if (window.matchMedia && matchMedia('(pointer: coarse)').matches) Object.assign(HINTS, TOUCH_HINTS);
 
 // presets reset the brush-shape modifiers first, so switching looks never inherits a leftover nib or dash
-const SHAPE_RESET = { nibRatio: 1, jitter: 0, wobble: 0, dash: 'none', shadeEnds: 0, shadeEdge: 0, ink: 0, pool: 0, tooth: 0.5, spread: 0 };
+const SHAPE_RESET = { nibRatio: 1, jitter: 0, wobble: 0, dash: 'none', shadeEnds: 0, shadeEdge: 0, ink: 0, pool: 0, tooth: 0.5, spread: 0,
+  d3Mode: 'flat', d3Slices: 1, d3Up: false, d3Top: 1, d3Twist: 0, d3Jit: 0 };
 const PRESETS = {
   'Gilded tube': { mode: 'tube', colA: '#f2c46d', colB: '#c2410c', grad: 'along', width: 18, opacity: 1 },
   'Neon': { mode: 'neon', colA: '#22d3ee', colB: '#e879f9', grad: 'along', width: 22, glow: 1.2, taperStart: 0, taperEnd: 0, opacity: 1 },
@@ -156,6 +161,14 @@ const PRESETS = {
   'Celtic band': { knot: true, mode: 'flat', colA: '#e9d7a8', colB: '#e9d7a8', grad: 'none', width: 22, pressure: 0, taperStart: 0, taperEnd: 0, cap: 'round', overlap: 'weave', ink: 2.2, inkCol: '#2a1a0a', shadeEdge: 0.25, shadeGrain: 0.3, shadeCol: '#5a3d1a', opacity: 1 },
   'Celtic cord': { knot: true, mode: 'tube', colA: '#d4a017', colB: '#8b5a00', grad: 'across', width: 18, pressure: 0, taperStart: 0, taperEnd: 0, cap: 'round', overlap: 'weave', ink: 1.4, inkCol: '#2a1a0a', opacity: 1 },
   'Cross stitch': { mode: 'stitch', colA: '#fca5a5', colB: '#b91c1c', grad: 'none', width: 18, stitchSpacing: 12, stitchSlant: 0.9, taperStart: 0, taperEnd: 0, opacity: 1 },
+  // 3D brushes: height above the sheet, extrude slices, standing up (see them turn in the 3D view)
+  '3D column': { mode: 'tube', colA: '#e2e8f0', colB: '#64748b', grad: 'none', width: 22, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3Mode: 'flat', d3H: 260, d3Slices: 40, d3Top: 1, d3Shade: 0.45 },
+  '3D pyramid': { mode: 'flat', colA: '#fcd34d', colB: '#fcd34d', grad: 'none', width: 10, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3H: 320, d3Slices: 32, d3Top: 0.04, d3Shade: 0.55 },
+  '3D twisted tower': { mode: 'flat', colA: '#a78bfa', colB: '#a78bfa', grad: 'none', width: 8, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3H: 420, d3Slices: 36, d3Top: 0.55, d3Twist: 120, d3Shade: 0.5 },
+  '3D rising tube': { mode: 'tube', colA: '#34d399', colB: '#065f46', grad: 'along', width: 20, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3Mode: 'rise', d3H: 500 },
+  '3D wave ribbon': { mode: 'ribbon', colA: '#f472b6', colB: '#7c3aed', grad: 'none', width: 26, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3Mode: 'wave', d3H: 220, d3Waves: 3 },
+  '3D wall': { mode: 'flat', colA: '#94a3b8', colB: '#94a3b8', grad: 'none', width: 70, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, ink: 1.5, d3Up: true },
+  '3D star field': { mode: 'glow', colA: '#fde68a', colB: '#fde68a', grad: 'none', width: 10, pressure: 0, taperStart: 0, taperEnd: 0, opacity: 1, d3Mode: 'scatter', d3H: 700, d3Jit: 0 },
 };
 
 // ---------------------------------------------------------------------------
@@ -183,7 +196,83 @@ function fitView() {
 }
 
 function screenPos(e) { const r = ovCanvas.getBoundingClientRect(); return { sx: e.clientX - r.left, sy: e.clientY - r.top }; }
-function toWorld(sx, sy) { return { x: (sx - view.panX) / view.zoom, y: (sy - view.panY) / view.zoom }; }
+function toWorld(sx, sy) {
+  if (d3on()) {
+    // the 3D view: the point on the sheet being drawn on (a sheet facing the view, or the active layer's)
+    const p = pickOnSheet(drawSheetMat(), (2 * sx) / view.cssW - 1, 1 - (2 * sy) / view.cssH);
+    return p || { x: -1e7, y: -1e7 };
+  }
+  return { x: (sx - view.panX) / view.zoom, y: (sy - view.panY) / view.zoom };
+}
+
+// ---------------------------------------------------------------------------
+// 3D view (after Kosmema): layers are sheets in depth, each with its repeats behind it; strokes drawn facing the
+// view go on a sheet of their own, square to the screen as it was then
+// ---------------------------------------------------------------------------
+const d3on = () => !!(doc.d3 && doc.d3.on && renderer);
+const D3_VIEW_KEYS = ['on', 'face', 'yaw', 'pitch', 'roll', 'fov', 'zoom', 'sway', 'swaySpeed'];
+/** The camera for the view on screen (t: seconds, for Sway). */
+function camNow(w = glCanvas.width, h = glCanvas.height) {
+  return camera3D(doc, w, h, { t: performance.now() / 1000, activeLayer: activeLayer().id });
+}
+/** The sheet new strokes land on: one facing the view now, or the active layer's own. */
+function drawSheetModel(C) {
+  return doc.d3.face ? planeModel(facingPlane(C, activeLayer().id)) : sheetModel(C, { layer: activeLayer().id });
+}
+function drawSheetMat(C = camNow()) { return sheetMat(C, drawSheetModel(C)); }
+/** Keep the 3D fields (turned by dragging) in step with doc.d3. */
+function syncD3Fields() {
+  for (const el of $$('[data-bind^="d3."]')) {
+    const v = doc.d3[el.dataset.bind.slice(3)];
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (document.activeElement !== el) el.value = String(v);
+    const out = el.parentElement.querySelector('output');
+    if (out) out.textContent = fmt(+v, el);
+  }
+  dirty = true;
+}
+/** Turn and tilt by a drag (fractions of the view); past straight up or down the turn runs the other way. */
+function orbitBy(yaw0, pitch0, dx, dy) {
+  const flip = Math.abs(wrap180(pitch0)) > 90 ? -1 : 1;
+  doc.d3.yaw = wrap180(yaw0 + dx * 200 * flip);
+  doc.d3.pitch = wrap180(pitch0 + dy * 200);
+}
+/** Strokes made since the last commit go on the sheet facing the view (Draw facing the view). */
+let knownIds = new Set();
+function placeNewOnSheets() {
+  if (d3on() && doc.d3.face) {
+    const C = camNow();
+    for (const s of doc.strokes) if (!knownIds.has(s.id) && !s.plane) s.plane = facingPlane(C, s.layer);
+  }
+  knownIds = new Set(doc.strokes.map((s) => s.id));
+}
+function drawOverlay3D(C) {
+  const ctx = octx, dpr = view.dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // a dashed frame round the sheet you draw on
+  const m3 = drawSheetMat(C), pts = [];
+  for (const [x, y] of [[0, 0], [doc.width, 0], [doc.width, doc.height], [0, doc.height]]) {
+    const q = sheetToNdc(m3, x, y);
+    if (!q) { pts.length = 0; break; }
+    pts.push([((q.x + 1) / 2) * view.cssW, ((1 - q.y) / 2) * view.cssH]);
+  }
+  if (pts.length) {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(125, 211, 252, 0.75)'; ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (cursorS && effectiveTool() !== 'pan') {
+    const [x, y] = [cursorS.sx, cursorS.sy];
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x - 2, y); ctx.moveTo(x + 2, y); ctx.lineTo(x + 8, y);
+    ctx.moveTo(x, y - 8); ctx.lineTo(x, y - 2); ctx.moveTo(x, y + 2); ctx.lineTo(x, y + 8); ctx.stroke();
+  }
+}
+let cursorS = null;   // the pointer in screen units (3D view crosshair)
 function toScreen(x, y) { return { sx: x * view.zoom + view.panX, sy: y * view.zoom + view.panY }; }
 
 function zoomAt(sx, sy, k) {
@@ -241,6 +330,19 @@ function draw() {
     const y0 = Math.max(0, Math.floor(py)), y1 = Math.min(H, Math.ceil(py + doc.height * z));
     const artRect = [x0, Math.max(0, H - y1), Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
     try {
+      if (d3on()) {
+        const C = camNow(W, H);
+        if (preview) { if (doc.d3.face) preview.plane = facingPlane(C, activeLayer().id); else delete preview.plane; }
+        renderer.render(doc, {
+          viewMat: coverView(doc, W, H, false), pxWorld: doc.width / W, width: W, height: H, artRect: null,
+          outside: [0.043, 0.047, 0.059, 1], transparent: false, cam: C,
+          extra: preview ? [{ stroke: preview, layer: activeLayer().id }] : [],
+        });
+        updateLiveInfo();
+        drawOverlay3D(C);
+        return;
+      }
+      if (preview) delete preview.plane;
       renderer.render(doc, {
         viewMat, pxWorld: 1 / z, width: W, height: H, artRect,
         outside: [0.043, 0.047, 0.059, 1], transparent: false,
@@ -265,6 +367,7 @@ function viewPointTpl(p) { return warpActive(tpl.warp) ? warpPoint(tpl.warp, +tp
 
 function frame() {
   requestAnimationFrame(frame);
+  if (d3on() && doc.d3.sway > 0 && !videoRec.active) dirty = true;   // Sway rocks the 3D view on its own
   if (!dirty) return;
   dirty = false;
   draw();
@@ -276,6 +379,7 @@ function effectiveTool() { return spaceDown ? 'pan' : ui.tool; }
 // History
 // ---------------------------------------------------------------------------
 function commit() {
+  placeNewOnSheets();
   history.push(doc);
   updateUndo();
   updateStatus();
@@ -285,7 +389,11 @@ function commit() {
 function restore(d) {
   if (!d) return;
   const ids = selection.map((s) => s.id), pid = primary && primary.id;
+  // undo / redo never move the camera: the 3D view stays as it is now
+  if (doc.d3 && d.d3) for (const k of D3_VIEW_KEYS) d.d3[k] = doc.d3[k];
   doc = d;
+  knownIds = new Set(doc.strokes.map((s) => s.id));
+  syncD3Fields();
   const sel = doc.strokes.filter((s) => ids.includes(s.id));
   setSelection(sel, doc.strokes.find((s) => s.id === pid));
   updateUndo();
@@ -309,6 +417,7 @@ function getSource(root) {
   if (root === 'ref') return doc.ref || null;
   if (root === 'light') return doc.light;
   if (root === 'doc') return doc;
+  if (root === 'd3') return doc.d3;
   if (root === 'ui') return ui;
   return null;
 }
@@ -352,6 +461,7 @@ function setValue(path, v) {
     if (el.type === 'checkbox') el.checked = !!v;
     else if (document.activeElement !== el) el.value = String(v);
   }
+  if (root === 'd3') updateCursorClass();
   updateVisibility();
   dirty = true;
 }
@@ -653,6 +763,10 @@ function flashHint(msg) {
 function updateCursorClass() {
   const t = effectiveTool();
   ovCanvas.className = '';
+  if (d3on()) {   // the 3D view draws its own crosshair; the hand turns the view
+    ovCanvas.classList.add(drag && drag.kind === 'orbit' ? 'panning' : t === 'pan' ? 'pan' : 'erase');
+    return;
+  }
   if (t === 'pan') ovCanvas.classList.add(drag && drag.kind === 'pan' ? 'panning' : 'pan');
   else if (vpHot >= 0 || (drag && drag.kind === 'vp')) ovCanvas.classList.add('move');
   else if (t === 'edit') {
@@ -1154,7 +1268,7 @@ const JOIN_PX = 10;
 
 /** Nearest open-stroke endpoint (identity copy, on the active layer) within JOIN_PX of a world point. */
 function findJoin(x, y, exclude = null) {
-  if (!ui.joinEnds) return null;
+  if (!ui.joinEnds || d3on()) return null;   // in 3D, strokes on different sheets don't join
   const lid = activeLayer().id;
   let best = null, bd = JOIN_PX / view.zoom;
   for (const s of doc.strokes) {
@@ -1380,7 +1494,7 @@ function onPointerDown(e) {
     if (drag && drag.kind === 'draw') preview = null;
     drag = null;
     const [a, b] = [...pointers.values()];
-    pinch = { d: Math.hypot(a.sx - b.sx, a.sy - b.sy), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2 };
+    pinch = { d: Math.hypot(a.sx - b.sx, a.sy - b.sy), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2, ang: Math.atan2(b.sy - a.sy, b.sx - a.sx) };
     dirty = true;
     return;
   }
@@ -1389,6 +1503,13 @@ function onPointerDown(e) {
   const w = toWorld(sx, sy);
   const tool = effectiveTool();
   ovCanvas.setPointerCapture(e.pointerId);
+
+  // 3D view: the hand tool, Space, right or middle drag turn it; with Shift they roll it
+  if (d3on() && (e.button === 1 || e.button === 2 || tool === 'pan')) {
+    if (e.button === 2 && (tool === 'pen' || tool === 'draw') && penPoints.length) { finishPen(false); return; }
+    drag = { kind: 'orbit', sx, sy, yaw: doc.d3.yaw, pitch: doc.d3.pitch, roll: doc.d3.roll, rolling: e.shiftKey };
+    updateCursorClass(); e.preventDefault(); return;
+  }
 
   if (e.button === 1 || tool === 'pan') { drag = { kind: 'pan', sx, sy }; updateCursorClass(); e.preventDefault(); return; }
   if (e.button === 2) {
@@ -1471,18 +1592,38 @@ function onPointerMove(e) {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.sx - b.sx, a.sy - b.sy);
     const mx = (a.sx + b.sx) / 2, my = (a.sy + b.sy) / 2;
-    view.panX += mx - pinch.mx; view.panY += my - pinch.my;
-    if (pinch.d > 0) zoomAt(mx, my, d / pinch.d);
-    pinch = { d, mx, my };
+    const ang = Math.atan2(b.sy - a.sy, b.sx - a.sx);
+    if (d3on()) {
+      // two fingers turn the 3D view, pinch zooms it, a twist rolls it
+      orbitBy(doc.d3.yaw, doc.d3.pitch, (mx - pinch.mx) / view.cssW, (my - pinch.my) / view.cssH);
+      if (pinch.d > 0) doc.d3.zoom = Math.max(0.05, Math.min(10, doc.d3.zoom * d / pinch.d));
+      let da = ang - pinch.ang;
+      if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+      doc.d3.roll = wrap180(doc.d3.roll + da * 180 / Math.PI);
+      syncD3Fields();
+    } else {
+      view.panX += mx - pinch.mx; view.panY += my - pinch.my;
+      if (pinch.d > 0) zoomAt(mx, my, d / pinch.d);
+    }
+    pinch = { d, mx, my, ang };
     dirty = true;
     return;
   }
 
   const w = toWorld(sx, sy);
   cursor = w;
+  cursorS = { sx, sy };
+  if (d3on()) dirty = true;
 
   if (drag) {
     switch (drag.kind) {
+      case 'orbit': {
+        const dx = (sx - drag.sx) / view.cssW, dy = (sy - drag.sy) / view.cssH;
+        if (drag.rolling) doc.d3.roll = wrap180(drag.roll + dx * 200);
+        else orbitBy(drag.yaw, drag.pitch, dx, dy);
+        syncD3Fields();
+        break;
+      }
       case 'pan':
         view.panX += sx - drag.sx; view.panY += sy - drag.sy;
         drag.sx = sx; drag.sy = sy;
@@ -1636,6 +1777,7 @@ function onPointerUp(e) {
     case 'move': case 'width': if (drag.moved) commit(); drag = null; break;
     case 'xform': if (drag.moved) { commit(); if (primary) loadTemplateFrom(primary); refreshPanel(); } drag = null; break;
     case 'vp': if (drag.moved) commit(); drag = null; break;
+    case 'orbit': drag = null; break;
     case 'center': commit(); drag = null; break;
     case 'erase': if (drag.changed) commit(); drag = null; break;
     case 'shape': {
@@ -1698,6 +1840,7 @@ function onWheel(e) {
   e.preventDefault();
   const { sx, sy } = screenPos(e);
   const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  if (d3on()) { doc.d3.zoom = Math.max(0.05, Math.min(10, doc.d3.zoom * Math.exp(-dy * 0.0015))); syncD3Fields(); return; }
   if (e.ctrlKey || !e.shiftKey) zoomAt(sx, sy, Math.exp(-dy * 0.0015));
   else { view.panX -= dy; dirty = true; }
 }
@@ -1751,6 +1894,97 @@ function download(blob, name, preview) {
 }
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+// ---------------------------------------------------------------------------
+// Loop video (after Kosmema 3.8): every frame rendered off-screen at exactly the set FPS and size, then encoded
+// (MP4 through the browser's H.264 encoder); WebM records in real time through MediaRecorder
+// ---------------------------------------------------------------------------
+const videoRec = new Recorder(document.createElement('canvas'));
+let videoCancel = false;
+function recSize() {
+  const sz = +ui.recSize || 1080, A = doc.width / doc.height;
+  let w, h;
+  if (A >= 1) { h = sz; w = Math.min(3840, Math.round(sz * A)); } else { w = sz; h = Math.min(3840, Math.round(sz / A)); }
+  return [Math.max(2, w & ~1), Math.max(2, h & ~1)];
+}
+/** Bitrate: Auto scales with pixels × frames per second, capped at 100 Mbps. */
+function recMbps(w, h, fps) {
+  if (ui.recQ === 'custom') return Math.max(2, Math.min(100, +ui.recMbps || 40));
+  const bpp = { auto: 0.2, high: 0.32, max: 0.5 }[ui.recQ] || 0.2;
+  return Math.max(4, Math.min(100, Math.round((w * h * fps * bpp) / 1e6)));
+}
+/** The loop's motion at t seconds of an L-second loop: overrides for the camera or the 2D depth look. */
+function loopOver(t, L) {
+  const d = doc.d3, u = t / L;
+  switch (ui.loopMotion) {
+    case 'sway': return { yaw: d.yaw + (d.sway > 0 ? d.sway : 15) * Math.sin(2 * Math.PI * u) };
+    case 'turn': return { yaw: d.yaw + 360 * u };
+    case 'tilt': return { pitch: d.pitch + 360 * u };
+    case 'roll': return { roll: d.roll + 360 * u };
+    case 'spin2d': return { d2Angle: d.d2Angle + 360 * u };
+    default: return {};
+  }
+}
+const recBadge = (() => {
+  const b = document.createElement('button');
+  b.id = 'recBadge'; b.hidden = true; b.type = 'button'; b.title = 'Recording: click to stop';
+  b.innerHTML = '<span class="dot"></span><span class="t">0%</span>';
+  b.addEventListener('click', () => { videoCancel = true; });
+  return b;
+})();
+async function recordLoop(fmt) {
+  if (videoRec.active) { videoCancel = true; return; }
+  if (!doc.strokes.length) { flashHint('Draw something first.'); return; }
+  const three = d3on(), motion = ui.loopMotion;
+  if (!three && motion !== 'spin2d' && motion !== 'none') { flashHint('That loop motion turns the 3D view: switch on 3D view (3D section), or pick "Spin the 2D depth look".'); return; }
+  if (three && motion === 'spin2d') { flashHint('"Spin the 2D depth look" is for the flat view: switch off 3D view, or pick a 3D motion.'); return; }
+  const sup = recordingSupport();
+  if (fmt === 'mp4' && !sup.mp4) { flashHint('This browser can\'t record MP4. Try WebM.'); return; }
+  if (fmt === 'webm' && !sup.webm) { flashHint('This browser can\'t record WebM. Try MP4.'); return; }
+  const [w, h] = recSize(), fps = Math.max(1, +ui.recFps || 30), L = Math.max(0.5, +ui.loopLen || 6), n = Math.round(L * fps);
+  const offline = fmt === 'mp4' && sup.mp4 === 'webcodecs';
+  videoRec.canvas.width = w; videoRec.canvas.height = h;
+  try { await videoRec.start(fmt, fps, recMbps(w, h, fps), { offline }); } catch (e) { flashHint('Recording failed: ' + e.message); return; }
+  videoCancel = false;
+  if (!recBadge.isConnected) stage.append(recBadge);
+  recBadge.hidden = false;
+  const label = recBadge.querySelector('.t');
+  const ctx2 = offline ? null : videoRec.canvas.getContext('2d');
+  const frameAt = (i) => {
+    const o = loopOver(i / fps, L);
+    return three ? renderer.framePixels(doc, w, h, { t: 0, over: o, activeLayer: activeLayer().id }) : renderer.framePixels(doc, w, h, null, o.d2Angle);
+  };
+  let ok = true;
+  try {
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) {
+      if (videoCancel) { ok = false; break; }
+      const px = frameAt(i);
+      if (offline) await videoRec.pushRGBA(px, w, h);
+      else {
+        ctx2.putImageData(new ImageData(new Uint8ClampedArray(px.buffer, 0, w * h * 4), w, h), 0, 0);
+        const wait = t0 + ((i + 1) * 1000) / fps - performance.now();   // real time for MediaRecorder
+        await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+      }
+      if (offline && i % 3 === 0) await new Promise((r) => setTimeout(r, 0));
+      label.textContent = Math.round((100 * (i + 1)) / n) + '%';
+    }
+    const blob = await videoRec.stop();
+    if (ok && blob) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'Recurror.' + (videoRec.format === 'mp4' && videoRec.mode !== 'mr' ? 'mp4' : fmt);
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+      flashHint(`Saved a ${L} s loop, ${w} × ${h} at ${fps} fps (${fmt.toUpperCase()}).`);
+    } else flashHint('Recording stopped.');
+  } catch (e) {
+    if (videoRec.active) { try { await videoRec.stop(); } catch { /* already reported */ } }
+    flashHint('Recording failed: ' + e.message);
+  } finally {
+    recBadge.hidden = true;
+    renderer.freeFrames();
+    dirty = true;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -1837,6 +2071,7 @@ function loadDoc(d) {
   if (d.ref && d.ref.src) { setRefPicture(d.ref.src); delete d.ref.src; }
   else setRefPicture(null);
   doc = d;
+  knownIds = new Set(doc.strokes.map((s) => s.id));
   setSelection([], null);
   history.reset(doc);
   updateUndo(); fitView(); renderLayers();
@@ -1909,7 +2144,13 @@ const actions = {
   },
   undo() { restore(history.undo()); },
   redo() { restore(history.redo()); },
-  fit() { fitView(); },
+  fit() { if (d3on()) { doc.d3.zoom = 1; syncD3Fields(); } else fitView(); },
+  d3Reset() {
+    for (const k of ['yaw', 'pitch', 'roll', 'fov', 'zoom']) doc.d3[k] = D3_DEFAULTS[k];
+    syncD3Fields();
+  },
+  recLoopMp4() { recordLoop('mp4'); },
+  recLoopWebm() { recordLoop('webm'); },
   clear() {
     const L = activeLayer();
     if (!doc.strokes.some((s) => s.layer === L.id)) return;
@@ -2469,6 +2710,15 @@ function boot() {
     get xbox() { return xformBox(); }, get xboxHandles() { const b = xformBox(); return b ? xformHandles(b, (x) => x * view.zoom + view.panX, (y) => y * view.zoom + view.panY, COARSE) : null; },
     redraw: () => { dirty = true; draw(); },
     exportCanvas: (scale) => renderer.exportCanvas(doc, scale, ui.transparent),   // for kit-glue.js
+    // the 3D view at any size (kit Export when 3D view is on)
+    exportView3D: (w, h) => renderer.exportCanvas(doc, 1, false, { t: performance.now() / 1000, activeLayer: activeLayer().id }, [w, h]),
+    get is3D() { return d3on(); },
+    recordLoop: (fmt) => recordLoop(fmt),
+    get recording() { return videoRec.active; },
+    loopFrame: (i, w, h) => { const fps = +ui.recFps || 30, L = +ui.loopLen || 6, o = loopOver(i / fps, L); return d3on() ? renderer.framePixels(doc, w, h, { t: 0, over: o, activeLayer: activeLayer().id }) : renderer.framePixels(doc, w, h, null, o.d2Angle); },
+    camera: () => camNow(),
+    toScreen3D: (x, y) => { const q = sheetToNdc(drawSheetMat(), x, y); return q ? { sx: ((q.x + 1) / 2) * view.cssW, sy: ((1 - q.y) / 2) * view.cssH } : null; },
+    pick3D: (sx, sy) => toWorld(sx, sy),
   };
 }
 

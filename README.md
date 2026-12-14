@@ -38,6 +38,8 @@ engine/
   shapes.js         shape tool geometry
   overlay.js        2D overlay: guides, selection, handles, width rings, marquee, snap marker
   document.js       document model (layers, groups), v1 migration, history
+  space.js          3D: camera (turn / tilt / roll), layer sheets and repeats, facing sheets, picking on a sheet
+  recorder.js       loop video: WebCodecs H.264 + a small MP4 muxer (frame-exact), MediaRecorder WebM
 ```
 
 ## One transform type
@@ -211,6 +213,19 @@ Fill edges get their own anti-aliasing band, drawn just outside the stencil.
 
 Layers have visibility, lock, opacity and blend mode: normal, multiply, screen, overlay, darken, lighten, add or difference. Normal layers at 100% opacity draw straight into the accumulation buffer. Every other layer renders offscreen and is composited with W3C separable blending. New strokes go on the active layer, and locked or hidden layers can't be drawn on or selected.
 
+## 3D (after Kosmema 3.8)
+
+- **Layers with repeats behind** (Layers palette, per layer): **Repeats behind** stacks copies of the layer behind itself, each set back by **Repeat spacing**, scaled by **Repeat scale**, turned by **Repeat twist** and fainter by **Repeat fade** (and Depth fade toward the background). In the 3D view they stack in depth; in the flat view each copy is pushed back along the 2D depth look.
+- **3D view** (3D palette): every visible layer is a sheet, **Layer gap** apart, with its repeats behind it. **Turn**, **Tilt** and **Roll** each go all the way round (−180° … 180°, wrapping): look from behind, from above, upside down. **Perspective** (field of view), **3D zoom**, **Depth fade**, and **Sway** to rock the view on its own. Turn with the hand tool, right drag, middle drag or Space-drag; Shift rolls; the wheel zooms. On touch, two fingers turn, pinch zooms and a twist rolls. Undo never moves the camera.
+- **Draw facing the view** (on by default): a stroke drawn in the 3D view goes on its own sheet facing the camera as it is at that moment, square to the screen (roll included), at the depth of the active layer, so it looks exactly as drawn; turn the view and it stays put in space. Turn, draw, turn, draw to build a drawing in depth. Those strokes are depth-sorted with the layer sheets, get their layer's repeats behind them, and save with the document. Off: strokes land on the active layer's own sheet (a dashed frame shows the sheet you draw on). In the flat view every stroke shows on its layer as usual. Strokes on different sheets don't join ends.
+- **3D brushes** (3D brush palette, part of the brush): **Height**: flat on the sheet, rising along the stroke, waving up and down (**Waves**), or scattered in depth (a random height per copy); **Height amount**; **Extrude slices** stacks copies of the stroke up to the height, each scaled toward **Top size** and turned toward **Extrude twist** about the copy's centre, darker toward the bottom by **Side shading** (columns, pyramids, cones, twisted towers; fills extrude too); **Height variety** (each copy a random amount lower); **Stand up off the sheet** turns the line into a wall: its width becomes its height. Brush presets starting with *3D* are ready-made.
+- **2D depth look**: in the flat view, height shows as an offset of **2D depth look** pixels per pixel of height toward **2D depth angle**, and repeats behind go the other way, so extruded shapes read as solid blocks and repeats as stacked copies.
+- Everything 3D is drawn through the same stroke and fill shaders as the flat view (one 4×4 placement per draw), so knots, fills, wet media, brushes and layer blend modes all work on every sheet and repeat, sharp at any zoom. Export saves what the 3D view shows at any width × height.
+
+## Loop video
+
+The **Video** palette, and **Record one loop · MP4 / WebM** in the Export panel. **Loop motion**: Sway (by the Sway setting, or 15°), Turn, Tilt or Roll all the way round (3D view), Spin the 2D depth look (flat view, swings the repeats and extrusions round), or Still; **Loop length**, **Size** (720p … 2160p), **FPS** (24 / 30 / 60), **Quality** (Auto scales the bitrate with size × FPS; High; Maximum; Custom bitrate up to 100 Mbps). MP4 renders off-screen frame by frame through the browser's H.264 encoder (WebCodecs): every frame at exactly the set FPS and size however long it takes to draw, with a progress badge on the drawing (click it to stop), and the loop joins seamlessly. WebM records in real time through MediaRecorder.
+
 ## Selection and groups
 
 - **Selecting (Edit, V)**: click to select a stroke, Shift-click to add one, or drag on empty space to box-select.
@@ -272,6 +287,7 @@ Files are saved as JSON with format `recurror-doc`, version 2. Recurror v1 and S
 
 ## Changelog
 
+- **3.1.0** — 3D, ported from Kosmema 3.8: layers with **Repeats behind**; a **3D view** with full turn, tilt and roll (each all the way round), perspective, zoom, depth fade and sway; **Draw facing the view** (each stroke drawn in 3D on its own sheet square to the screen); **3D brushes** with height (rise, wave, scatter), **Extrude slices** (top size, twist, side shading), height variety and stand up; the **2D depth look** showing height and repeats in the flat view; 3D export at any size; and frame-by-frame **MP4 loop export** with the **Quality** setting (Auto / High / Maximum / Custom bitrate), plus real-time WebM. New 3D, 3D brush and Video palettes; seven 3D brush presets. The flat view renders exactly as before.
 - **3.0.0** — Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the artwork (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The tool strip and status line sit on the drawing; a tool with its own settings (Eraser, Shape, Lasso, Bucket) shows its palette only while it is the active tool. New, Save, Fit, Snap, Guides and Grid are in the top bar; Import text, Demo and Clear layer are in a File section; Transparent export moved to Document.
 - **2.21.1**: Knot layers and Weave overlap with recursion: each recursion copy is now its own strand (up to 600 drawn copies), instead of every copy sharing one height profile. A shared profile only works for symmetry copies; recursion copies of different sizes crossing at unrelated places made it flip every few pixels, which showed as striped shading. Also: the Add seed shape button no longer shows outside Fractal mode.
 - **2.21.0**: New recursion modes: **Fractal** (multi-map IFS) with an editor for up to 8 maps and presets (Sierpinski triangle and carpet, Vicsek cross, fern, Heighway dragon, Koch curve, H-tree, Pythagoras tree) plus **Add seed shape**; **Orbit** (fractal flowers); **Double spiral** (two-point Möbius spiral); **Motif** (Koch-style: each segment replaced by the whole stroke). For every mode: **Width / level**, **Keep width**, **Alternate flip** and **Show deepest level only**. Depth now goes to 12. Enlarge / Shrink / Rotate also scale and turn the fractal frame.
