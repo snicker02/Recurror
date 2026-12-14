@@ -132,11 +132,36 @@
         <button data-act="layerRename" title="Rename the active layer (or double-click its name)">✎ Rename</button>
       </div>
       <div class="row"><label title="Weave every strand in the active layer over and under the others, Celtic-knot style, alternating at each crossing (copies included)">Knot layer</label><input type="checkbox" data-bind="layer.knot"></div>
+      <p class="hint">Repeats behind (active layer): copies of the layer set back behind it — in 3D along its depth, in 2D along the 2D depth look.</p>
+      <div class="row" data-wide><label title="Copies of this layer stacked behind it (also behind each stroke drawn facing the view)">Repeats behind</label><input type="range" min="0" max="30" step="1" data-bind="layer.repN"><output></output></div>
+      <div class="row" data-wide><label title="How far back each copy sits (fraction of the artboard)">Repeat spacing</label><input type="range" min="0.005" max="0.4" step="0.005" data-bind="layer.repDepth"><output></output></div>
+      <div class="row" data-wide><label title="Each copy this much bigger or smaller than the one in front">Repeat scale</label><input type="range" min="0.7" max="1.3" step="0.005" data-bind="layer.repScale"><output></output></div>
+      <div class="row" data-wide><label title="Each copy turned this much more">Repeat twist</label><input type="range" min="-45" max="45" step="0.5" data-bind="layer.repTwist"><output></output></div>
+      <div class="row" data-wide><label title="Each copy this much fainter">Repeat fade</label><input type="range" min="0" max="0.9" step="0.01" data-bind="layer.repFade"><output></output></div>
       <div class="btns">
         <button data-act="copy" title="Copy the selected strokes, or the whole active layer when nothing is selected (Ctrl+C)">Copy</button>
         <button data-act="cut" title="Cut the selected strokes, or the whole active layer's strokes (Ctrl+X)">Cut</button>
         <button data-act="paste" title="Paste into the active layer, in place (Ctrl+V)">Paste</button>
       </div>
+    </details>
+
+    <details open id="d3Section">
+      <summary>3D</summary>
+      <div class="row" data-wide><label title="Show every layer as a sheet in depth, with its repeats behind it. Draw on the sheet; the hand tool, right drag, middle drag or Space-drag turn the view (Shift rolls it), the wheel zooms">3D view</label><input type="checkbox" data-bind="d3.on"></div>
+      <div class="row" data-wide><label title="Each stroke drawn in the 3D view goes on its own sheet facing the camera as it is then, so it looks exactly as drawn; turn the view and it stays put in space. Off: strokes land on the active layer's sheet">Draw facing the view</label><input type="checkbox" data-bind="d3.face"></div>
+      <div class="row" data-wide><label title="Space between the layer sheets">Layer gap</label><input type="range" min="0" max="1" step="0.01" data-bind="d3.gap"><output></output></div>
+      <div class="row"><label title="Turn about the vertical (Y) axis, all the way round">Turn</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.yaw"><output></output></div>
+      <div class="row"><label title="Tilt about the horizontal (X) axis, all the way round">Tilt</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.pitch"><output></output></div>
+      <div class="row"><label title="Roll about the line of sight (Z axis)">Roll</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.roll"><output></output></div>
+      <div class="row" data-wide><label title="Field of view: low is flat, high is wide-angle">Perspective</label><input type="range" min="10" max="100" step="1" data-bind="d3.fov"><output></output></div>
+      <div class="row"><label title="">3D zoom</label><input type="range" min="0.3" max="3" step="0.01" data-bind="d3.zoom"><output></output></div>
+      <div class="row" data-wide><label title="Far sheets and repeats fade toward the background colour">Depth fade</label><input type="range" min="0" max="1" step="0.01" data-bind="d3.fog"><output></output></div>
+      <div class="row"><label title="Rock the 3D view from side to side on its own (degrees)">Sway</label><input type="range" min="0" max="45" step="0.5" data-bind="d3.sway"><output></output></div>
+      <div class="row" data-wide><label title="Rocks per second">Sway speed</label><input type="range" min="0.02" max="1" step="0.01" data-bind="d3.swaySpeed"><output></output></div>
+      <div class="btns"><button data-act="d3Reset" title="Turn, tilt, roll, perspective and zoom back to the start">Reset 3D view</button></div>
+      <div class="row" data-wide><label title="In the flat view, height (3D brushes) and Repeats behind show as an offset in this direction">2D depth look</label><input type="range" min="0" max="1.5" step="0.01" data-bind="d3.d2Depth"><output></output></div>
+      <div class="row" data-wide><label title="Which way height rises in the flat view">2D depth angle</label><input type="range" min="0" max="360" step="1" data-bind="d3.d2Angle"><output></output></div>
+      <p class="hint" data-show="d3.on=true">Turn: hand tool, right / middle drag or Space-drag (Shift: roll) · zoom: wheel · touch: two fingers turn, pinch zooms, twist rolls. Edit, Width and Lasso work on the sheet you draw on; strokes on other sheets are easiest to edit in the flat view.</p>
     </details>
 
     <details open>
@@ -387,6 +412,21 @@
       <div class="row"><label>Shade colour</label><input type="color" data-bind="style.shadeCol"></div>
     </details>
 
+    <details open id="d3BrushSection">
+      <summary>3D brush</summary>
+      <div class="row" data-wide><label title="Where the line sits above its sheet">Height</label>
+        <select data-bind="style.d3Mode"><option value="flat">Flat on the sheet</option><option value="rise">Rises along the stroke</option><option value="wave">Waves up and down</option><option value="scatter">Scattered in depth (per copy)</option></select></div>
+      <div class="row" data-wide><label title="How high (drawing units): the rise, the waves, the scatter, the top of the extrude stack">Height amount</label><input type="range" min="0" max="1500" step="1" data-bind="style.d3H"><output></output></div>
+      <div class="row" data-wide><label title="A stack of copies of the stroke up to Height: columns, pyramids, cones, twisted towers">Extrude slices</label><input type="range" min="1" max="60" step="1" data-bind="style.d3Slices"><output></output></div>
+      <div class="row" data-wide><label title="Size of the top slice (0 = a point: cone or pyramid)">Top size</label><input type="range" min="0" max="2" step="0.01" data-bind="style.d3Top"><output></output></div>
+      <div class="row" data-wide><label title="The top slice turned this much (degrees)">Extrude twist</label><input type="range" min="-360" max="360" step="1" data-bind="style.d3Twist"><output></output></div>
+      <div class="row" data-wide><label title="Lower slices darker">Side shading</label><input type="range" min="0" max="1" step="0.01" data-bind="style.d3Shade"><output></output></div>
+      <div class="row" data-show="style.d3Mode=wave"><label title="Waves along the stroke">Waves</label><input type="range" min="0.5" max="12" step="0.5" data-bind="style.d3Waves"><output></output></div>
+      <div class="row" data-wide><label title="Each copy (symmetry, recursion) a random amount lower">Height variety</label><input type="range" min="0" max="1" step="0.01" data-bind="style.d3Jit"><output></output></div>
+      <div class="row" data-wide><label title="The line stands up like a wall: its width becomes its height">Stand up off the sheet</label><input type="checkbox" data-bind="style.d3Up"></div>
+      <p class="hint">Height shows in the 3D view, and in the flat view as an offset along the 2D depth look (3D section). Brush presets starting with 3D are ready-made.</p>
+    </details>
+
     <details open>
       <summary>Fill <span class="hint">(closed splines)</span></summary>
       <div class="row"><label>Fill</label>
@@ -450,6 +490,18 @@
           <option value="1080x1920">1080 × 1920</option>
           <option value="2480x3508">A4 portrait @300</option>
         </select></div>
+    </details>
+    <details open id="videoSection">
+      <summary>Video</summary>
+      <div class="row" data-wide><label title="What moves during the loop. The 3D motions need the 3D view; the depth-look spin is for the flat view">Loop motion</label>
+        <select data-bind="ui.loopMotion"><option value="sway">Sway (3D, by Sway or 15°)</option><option value="turn">Turn all the way round (3D)</option><option value="tilt">Tilt all the way round (3D)</option><option value="roll">Roll all the way round (3D)</option><option value="spin2d">Spin the 2D depth look</option><option value="none">Still</option></select></div>
+      <div class="row" data-wide><label title="Seconds; the loop joins seamlessly">Loop length</label><input type="range" min="1" max="30" step="0.5" data-bind="ui.loopLen"><output></output></div>
+      <div class="row"><label>Size</label><select data-bind="ui.recSize"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select></div>
+      <div class="row"><label>FPS</label><select data-bind="ui.recFps"><option value="24">24</option><option value="30">30</option><option value="60">60</option></select></div>
+      <div class="row"><label title="Auto scales the bitrate with size × FPS">Quality</label><select data-bind="ui.recQ"><option value="auto">Auto (by size and FPS)</option><option value="high">High</option><option value="max">Maximum</option><option value="custom">Custom bitrate</option></select></div>
+      <div class="row" data-show="ui.recQ=custom"><label title="Megabits per second">Bitrate</label><input type="range" min="2" max="100" step="1" data-bind="ui.recMbps"><output></output></div>
+      <div class="btns"><button data-act="recLoopMp4" title="Render every frame at exactly the set FPS and size, then save an MP4 (H.264)">Record one loop · MP4</button><button data-act="recLoopWebm" title="Record the loop in real time as WebM">Record one loop · WebM</button></div>
+      <p class="hint">MP4 renders off-screen frame by frame (any size, nothing dropped); the red badge shows progress — click it to stop. WebM records in real time.</p>
     </details>
     <details open id="refSection">
       <summary>Reference picture <span class="hint">(to trace; never exported)</span></summary>
@@ -517,7 +569,7 @@
 </footer>
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
-<script type="module" src="main.js?v=3.0.0"></script>
-<script type="module" src="kit-glue.js?v=3.0.0"></script>
+<script type="module" src="main.js?v=3.1.0"></script>
+<script type="module" src="kit-glue.js?v=3.1.0"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 // Recurror — document model, defaults, migration, history, serialisation.
 import { defaultSym, defaultRec, WALLPAPER, FRIEZE } from './symmetry.js';
 import { defaultWarp } from './warp.js';
+import { D3_DEFAULTS, LAYER_3D_DEFAULTS, BRUSH_3D_DEFAULTS } from './space.js';
 
 export const FORMAT = 'recurror-doc';
 export const LEGACY_FORMATS = ['strophe-doc'];
@@ -29,6 +30,8 @@ export function defaultStyle() {
     spread: 0, wetEdge: 0.6, bloom: 0.5, granulate: 0.5,      // wet watercolour (spread 0 = dry, fixed look)
     hairs: 18, dryness: 0.45, hairSpread: 0.5, hairBlend: 0.6,
     stampTip: 'round', stampImg: null, stampSpacing: 0.25, stampScatter: 0.3, stampRot: 0.5, stampSizeJit: 0.3, stampFlow: 0.6,
+    // 3D brush: height above its sheet, extrude slices, standing up
+    ...BRUSH_3D_DEFAULTS,
   };
 }
 export function defaultFill() {
@@ -36,14 +39,15 @@ export function defaultFill() {
 }
 export function defaultShape() { return { spline: 'catmull', closed: false }; }
 export function defaultLight() { return { az: 135, el: 40, ambient: 0.28, spec: 0.55, shine: 28, follow: false }; }
-export function defaultLayer(name = 'Layer 1') { return { id: newId('L'), name, visible: true, locked: false, opacity: 1, blend: 'normal' }; }
+export function defaultLayer(name = 'Layer 1') { return { id: newId('L'), name, visible: true, locked: false, opacity: 1, blend: 'normal', ...LAYER_3D_DEFAULTS }; }
+export function defaultD3() { return { ...D3_DEFAULTS }; }
 
 export function newDocument(w = 2048, h = 2048) {
   const L = defaultLayer();
   return { format: FORMAT, version: FORMAT_VERSION, width: w, height: h, bg: '#0e0f13', light: defaultLight(), layers: [L], activeLayer: L.id, groups: [], blendEnds: true,
     paperType: 'none', paperScale: 6, paperStrength: 0.6, assets: {},
     gridOn: false, gridType: 'square', gridSize: 64, gridSub: 4, gridSpokes: 24,
-    gridAngle: 0, gridOpacity: 1, gridVPn: 2, gridVPs: null, gridVert: true, strokes: [] };
+    gridAngle: 0, gridOpacity: 1, gridVPn: 2, gridVPs: null, gridVert: true, d3: defaultD3(), strokes: [] };
 }
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -107,6 +111,7 @@ export function normaliseDoc(raw) {
     };
     if (typeof r.src === 'string' && r.src.startsWith('data:image/')) doc.ref.src = r.src;
   }
+  doc.d3 = normaliseD3(raw.d3);
   doc.assets = {};
   if (raw.assets && typeof raw.assets === 'object') for (const [k, v] of Object.entries(raw.assets)) if (typeof v === 'string' && v.startsWith('data:image/')) doc.assets[k] = v;
   if (Array.isArray(raw.layers) && raw.layers.length) {
@@ -137,6 +142,7 @@ export function normaliseDoc(raw) {
       warp: Object.assign(defaultWarp(), s.warp || {}),
       ...(s.bucket ? { bucket: true } : {}),
       ...(s.cropAt && Number.isFinite(+s.cropAt.x) && Number.isFinite(+s.cropAt.y) ? { cropAt: { x: +s.cropAt.x, y: +s.cropAt.y } } : {}),
+      ...(planeOf(s.plane) ? { plane: planeOf(s.plane) } : {}),
     });
   }
   const seen = new Set();
@@ -145,6 +151,23 @@ export function normaliseDoc(raw) {
   for (const g of doc.groups) syncGroup(doc, g);
   doc.groups = doc.groups.filter((g) => doc.strokes.some((s) => s.group === g.id));
   return doc;
+}
+
+/** 3D view settings with defaults and ranges. */
+export function normaliseD3(r) {
+  const d = defaultD3();
+  if (!r || typeof r !== 'object') return d;
+  const R = { gap: [0, 2], yaw: [-180, 180], pitch: [-180, 180], roll: [-180, 180], fov: [5, 120], zoom: [0.05, 10], fog: [0, 1], sway: [0, 90], swaySpeed: [0.01, 4], d2Depth: [0, 4], d2Angle: [0, 360] };
+  for (const [k, [a, b]] of Object.entries(R)) d[k] = Math.max(a, Math.min(b, num(r[k], d[k])));
+  d.on = !!r.on; d.face = r.face !== false;
+  return d;
+}
+/** A stroke's facing sheet (drawn in the 3D view facing the camera), or null. */
+export function planeOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  const o = {};
+  for (const k of ['yaw', 'pitch', 'roll', 'z']) { const v = +p[k]; if (!Number.isFinite(v)) return null; o[k] = v; }
+  return o;
 }
 
 export function groupOf(doc, s) { return s && s.group ? doc.groups.find((g) => g.id === s.group) || null : null; }
@@ -172,7 +195,9 @@ export function serialise(doc, opts = {}) {
       shape: s.shape, style: s.style, fill: s.fill, sym: s.sym, rec: s.rec, warp: s.warp,
       ...(s.bucket ? { bucket: true } : {}),
       ...(s.cropAt ? { cropAt: s.cropAt } : {}),
+      ...(s.plane ? { plane: s.plane } : {}),
     })),
+    d3: doc.d3 || defaultD3(),
   });
 }
 

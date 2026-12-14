@@ -4,6 +4,7 @@ import {
   STROKE_MODES, ADDITIVE_MODES, SOFT_MODES, DASH_MODES, GRAD_MODES, FILL_MODES, BLEND_MODES,
 } from './shaders.js';
 import { buildStrokeMesh, buildFillMesh, isClosed, STROKE_STRIDE, FILL_STRIDE, dropSamples, getSamples, boundCircle, sampleRev } from './geometry.js';
+import { is3DStyle, D3_MODES, view2D, oblique, repeat2D, layer3D, sheetMat, sceneItems, pxWorldAt, depthOf, camera, coverView } from './space.js';
 import { allTransformsCached, transformsFor, mobApply, mobScaleAt, isAffine, setCopyLimit, cropDomain, symKey, MOB_IDENT } from './symmetry.js';
 import { warpActive, warpIndex } from './warp.js';
 import { solveWeave, solveKnot } from './weave.js';
@@ -109,7 +110,8 @@ const isWet = (s) => s.style.mode === 'watercolor' && (+s.style.spread || 0) > 0
 // ?noinst in the page URL forces the per-copy fallback path (used by the tests)
 function o_noInstancing() { try { return /[?&]noinst\b/.test(location.search); } catch { return false; } }
 
-const INST_STRIDE = 10;  // a.re a.im b.re b.im | c.re c.im d.re d.im | conj | draw-order index
+const INST_STRIDE = 10;
+const SLICE0 = { t: 0, sc: 1, tw: 0, dim: 0 }, FOG0 = [0, 0, 0, 0];  // a.re a.im b.re b.im | c.re c.im d.re d.im | conj | draw-order index
 
 export class Renderer {
   constructor(canvas) {
@@ -124,6 +126,16 @@ export class Renderer {
     gl.uniform1f(this.progStroke.uni.u_wScale, 1);
     gl.uniform1f(this.progStroke.uni.u_wKeep, 0);
     this.progFill = program(gl, fillVS, fillFS);
+    // 3D placement defaults (every draw sets them again; a program never draws with zeros)
+    for (const P of [this.progStroke, this.progFill]) {
+      gl.useProgram(P.p);
+      gl.uniform4f(P.uni.u_sl, 0, 1, 1, 0);
+      gl.uniform4f(P.uni.u_fx, 1, 0, 0, 0);
+      gl.uniform4f(P.uni.u_fog, 0, 0, 0, 0);
+      gl.uniform4f(P.uni.u_clip3, 0, 0, 0, 0);
+      gl.uniform4f(P.uni.u_h, 0, 0, 3, 0);
+      gl.uniform4f(P.uni.u_hb, 0, 0, 0, 0);
+    }
     this.progComp = program(gl, quadVS, compFS);
     this.progBlit = program(gl, quadVS, blitFS);
     this.progPaper = program(gl, paperVS, paperFS);
@@ -441,49 +453,40 @@ export class Renderer {
     for (const e of extra) live.add(e.stroke.id);
 
     gl.enable(gl.BLEND);
+    const cam = o.cam || null;
+    const bgc = hexToRgb(doc.bg);
+    // the strokes of each visible layer, in drawing order (with the stroke being drawn)
+    const lists = new Map();
     for (const layer of doc.layers) {
       if (!layer.visible || layer.opacity <= 0) continue;
       const list = doc.strokes.filter((s) => s.layer === layer.id && !s.hidden);
       for (const e of extra) if (e.layer === layer.id) list.push(e.stroke);
-      if (!list.length) continue;
-      const direct = (layer.blend || 'normal') === 'normal' && layer.opacity >= 0.999;
-      // wet watercolour washes are painted and spread first, under the layer's other strokes
-      const wet = list.filter(isWet);
-      const dry = wet.length ? list.filter((s) => !isWet(s)) : list;
-      const wetTex = wet.length ? this.paintWet(doc, wet, o, T, scissor) : null;
-      if (direct) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.A.fbo);
-        scissor();
-        if (wetTex) this.blitOver(wetTex);
-        this.drawLayerStrokes(doc, layer, dry, o);
-      } else {
-        this.ensureExtra(T);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.L.fbo);
-        gl.disable(gl.SCISSOR_TEST);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
-        scissor();
-        if (wetTex) this.blitOver(wetTex);
-        this.drawLayerStrokes(doc, layer, dry, o);
-        // composite L over A → B, then swap
-        gl.bindFramebuffer(gl.FRAMEBUFFER, T.B.fbo);
-        scissor();
-        const P = this.progComp;
-        gl.useProgram(P.p);
-        gl.disable(gl.BLEND);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.L.tex);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.A.tex);
-        gl.uniform1i(P.uni.u_src, 0); gl.uniform1i(P.uni.u_dst, 1);
-        gl.uniform1f(P.uni.u_opacity, Math.max(0, Math.min(1, layer.opacity)));
-        gl.uniform1f(P.uni.u_blend, BLEND_MODES[layer.blend] ?? 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
-        this.setAttribs([P.att.a_pos]);
-        gl.vertexAttribPointer(P.att.a_pos, 2, gl.FLOAT, false, 0, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
-        gl.enable(gl.BLEND);
-        const t = T.A; T.A = T.B; T.B = t;
+      lists.set(layer.id, { layer, strokes: list });
+    }
+    if (!cam) {
+      const obl = oblique(doc.d3, o.d2Angle);
+      const base = { ...o, m3: o.m3 || view2D(o.viewMat, obl) };
+      const fogK = doc.d3 ? Math.max(0, Math.min(1, +(doc.d3.fog ?? 0.35))) : 0.35;
+      for (const { layer, strokes } of lists.values()) {
+        if (!strokes.length) continue;
+        // repeats behind: copies pushed back along the 2D depth look, scaled, turned, faded and fogged, far first
+        const R = layer3D(layer), passes = [];
+        if (R.repN > 0 && (obl[0] || obl[1] || R.repScale !== 1 || R.repTwist)) {
+          for (let k = R.repN; k >= 1; k--) {
+            passes.push({ ...base, m3: o.m3 || view2D(o.viewMat, obl, repeat2D(doc, R, k, obl)), alphaK: Math.pow(1 - R.repFade, k), fog: [bgc[0], bgc[1], bgc[2], (fogK * k) / R.repN] });
+          }
+        }
+        passes.push(base);
+        this.drawLayerPasses(doc, layer, strokes, passes, T, scissor);
+      }
+    } else {
+      // 3D: every layer sheet, repeat and facing stroke far to near, each through its layer's own compositing
+      const H = T.h, clip3 = [0, 0, doc.width, doc.height];
+      for (const it of sceneItems(cam, lists)) {
+        if (!it.list.length) continue;
+        const m3 = sheetMat(cam, it.M);
+        const pxw = pxWorldAt(cam, m3, doc.width / 2, doc.height / 2, H);
+        this.drawLayerPasses(doc, it.layer, it.list, [{ ...o, m3, pxWorld: Math.max(1e-3, pxw), alphaK: it.a, fog: [bgc[0], bgc[1], bgc[2], it.fog], clip3, artRect: null }], T, scissor);
       }
     }
     if (o.prune !== false) this.prune(live);
@@ -511,6 +514,51 @@ export class Renderer {
     }
     gl.disable(gl.SCISSOR_TEST);
     return T;
+  }
+
+  /** One layer drawn once per pass (its repeats, then itself) into the accumulation: straight in, or (blend
+   *  modes, opacity) on its own target and composited. */
+  drawLayerPasses(doc, layer, list, passes, T, scissor) {
+    const gl = this.gl;
+    const direct = (layer.blend || 'normal') === 'normal' && layer.opacity >= 0.999;
+    // wet watercolour washes are painted and spread first, under the layer's other strokes
+    const wet = list.filter(isWet);
+    const dry = wet.length ? list.filter((s) => !isWet(s)) : list;
+    const drawAll = () => {
+      for (const po of passes) {
+        const wetTex = wet.length ? this.paintWet(doc, wet, po, T, scissor) : null;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, direct ? T.A.fbo : T.L.fbo);
+        scissor();
+        if (wetTex) this.blitOver(wetTex, po.alphaK);
+        this.drawLayerStrokes(doc, layer, dry, po);
+      }
+    };
+    if (direct) { drawAll(); return; }
+    this.ensureExtra(T);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.L.fbo);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    drawAll();
+    // composite L over A → B, then swap
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.B.fbo);
+    scissor();
+    const P = this.progComp;
+    gl.useProgram(P.p);
+    gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.L.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.A.tex);
+    gl.uniform1i(P.uni.u_src, 0); gl.uniform1i(P.uni.u_dst, 1);
+    gl.uniform1f(P.uni.u_opacity, Math.max(0, Math.min(1, layer.opacity)));
+    gl.uniform1f(P.uni.u_blend, BLEND_MODES[layer.blend] ?? 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    this.setAttribs([P.att.a_pos]);
+    gl.vertexAttribPointer(P.att.a_pos, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.enable(gl.BLEND);
+    const t = T.A; T.A = T.B; T.B = t;
   }
 
   /** Upload the copies' Möbius coefficients (instanced path). */
@@ -829,7 +877,35 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     return out;
   }
 
+  /** Where this draw lands: the view or sheet (u_m3), the 3D brush's height and slice, repeat fade, fog, clip. */
+  set3D(P, s, m, o) {
+    const gl = this.gl, st = s.style, on3 = is3DStyle(st);
+    gl.uniformMatrix4fv(P.uni.u_m3, false, o.m3);
+    gl.uniform4f(P.uni.u_h, on3 ? D3_MODES[st.d3Mode] || 0 : 0, on3 ? Math.max(0, +st.d3H || 0) : 0, Math.max(0.5, +st.d3Waves || 3), on3 ? Math.max(0, Math.min(1, +st.d3Jit || 0)) : 0);
+    const sl = o.slice || SLICE0;
+    gl.uniform4f(P.uni.u_sl, sl.t, sl.sc, Math.cos(sl.tw), Math.sin(sl.tw));
+    gl.uniform4f(P.uni.u_hb, m.bound.x, m.bound.y, on3 && st.d3Up ? 1 : 0, (seedOf(s.id || 'x') % 997) * 0.618);
+    gl.uniform4f(P.uni.u_fx, o.alphaK ?? 1, 0, sl.dim, 0);
+    const f = o.fog || FOG0, c = o.clip3 || FOG0;
+    gl.uniform4f(P.uni.u_fog, f[0], f[1], f[2], f[3]);
+    gl.uniform4f(P.uni.u_clip3, c[0], c[1], c[2], c[3]);
+  }
+
+  /** A stroke; a 3D brush with Extrude slices is drawn once per slice, far slices first. */
   drawStroke(doc, s, o) {
+    const st = s.style;
+    const n = is3DStyle(st) ? Math.max(1, Math.min(60, Math.round(+st.d3Slices || 1))) : 1;
+    if (n < 2) { this.drawStrokeOnce(doc, s, o); return; }
+    const p = s.points[0] || { x: 0, y: 0 }, H = Math.max(0, +st.d3H || 0);
+    const topFar = depthOf(o.m3, p.x, p.y, H) > depthOf(o.m3, p.x, p.y, 0) + 1e-9;
+    const top = Math.max(0, +(st.d3Top ?? 1)), tw = (+st.d3Twist || 0) * Math.PI / 180, shade = Math.max(0, Math.min(1, +(st.d3Shade ?? 0.35)));
+    for (let i = 0; i < n; i++) {
+      const j = topFar ? n - 1 - i : i, t = j / (n - 1);
+      this.drawStrokeOnce(doc, s, { ...o, slice: { t, sc: 1 + (top - 1) * t, tw: tw * t, dim: shade * (1 - t) } });
+    }
+  }
+
+  drawStrokeOnce(doc, s, o) {
     const gl = this.gl;
     if (!s.points.length) return;
     const ch = this.chains ? this.chains.get(s.id) || null : null;
@@ -851,7 +927,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     // Even-odd stencilling needs each copy on its own, so copies are drawn in batches whose image
     // circles don't overlap: one instanced call per batch and pass, still one copy's parity per pixel.
     const f = s.fill;
-    if (o.only !== 'stroke' && m.fill && f && f.mode !== 'none' && f.opacity > 0) {
+    if (o.only !== 'stroke' && m.fill && f && f.mode !== 'none' && f.opacity > 0 && !(is3DStyle(s.style) && s.style.d3Up)) {
       const P = this.progFill;
       const fm = m.fill;
       const looks = levelLooks(f.colA, f.colB, f.opacity, rec, levels, xsAll.hideBelow || 0);
@@ -866,7 +942,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
       gl.vertexAttribPointer(P.att.a_pos, 2, gl.FLOAT, false, B, 0);
       gl.vertexAttribPointer(P.att.a_nrm, 2, gl.FLOAT, false, B, 8);
       gl.vertexAttribPointer(P.att.a_side, 1, gl.FLOAT, false, B, 16);
-      gl.uniformMatrix3fv(P.uni.u_view, false, o.viewMat);
+      this.set3D(P, s, m, o);
       gl.uniform1f(P.uni.u_pxWorld, o.pxWorld);
       gl.uniform1f(P.uni.u_fmode, FILL_MODES[f.mode] ?? 1);
       gl.uniform1f(P.uni.u_angle, (f.angle || 0) * Math.PI / 180);
@@ -948,7 +1024,7 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
       else gl.vertexAttrib3f(A.a_weave, 0, 1e4, 1e4);
     }
     const looks = levelLooks(st.colA, st.colB, st.opacity, rec, levels, xsAll.hideBelow || 0);
-    gl.uniformMatrix3fv(P.uni.u_view, false, o.viewMat);
+    this.set3D(P, s, m, o);
     gl.uniform1f(P.uni.u_pxWorld, o.pxWorld);
     gl.uniform1f(P.uni.u_mode, mode);
     gl.uniform1f(P.uni.u_grad, GRAD_MODES[st.grad] ?? 0);
@@ -1199,11 +1275,29 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     }
   }
 
-  exportCanvas(doc, scale, transparent) {
+  /**
+   * One frame at W × H, rows top-down (video). d3: { t, over, activeLayer } draws the 3D view, else the 2D artboard
+   * filling the frame; d2Angle overrides the 2D depth look's angle. Reuses its targets between frames.
+   */
+  framePixels(doc, W, H, d3 = null, d2Angle) {
+    const gl = this.gl;
+    if (!this.frameT || this.frameT.w !== W || this.frameT.h !== H) { this.freeTargets(this.frameT); this.frameT = this.makeTargets(W, H); this.framePx = new Uint8Array(W * H * 4); }
+    const cam = d3 ? camera(doc, W, H, { ...d3, flip: true }) : null;
+    const vm = cam ? coverView(doc, W, H, true) : new Float32Array([2 / doc.width, 0, 0, 0, 2 / doc.height, 0, -1, -1, 1]);
+    const used = this.render(doc, { viewMat: vm, pxWorld: doc.width / W, width: W, height: H, artRect: null, transparent: false, target: this.frameT, prune: false, cam, d2Angle });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, used.A.fbo);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, this.framePx);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return this.framePx;
+  }
+  freeFrames() { this.freeTargets(this.frameT); this.frameT = null; this.framePx = null; }
+
+  /** d3: export the 3D view (see framePixels) instead of the flat artboard; size: [w, h] (the 3D view at any shape). */
+  exportCanvas(doc, scale, transparent, d3 = null, size = null) {
     const gl = this.gl;
     const fancy = doc.layers.some((l) => l.visible && ((l.blend || 'normal') !== 'normal' || l.opacity < 0.999));
     const limit = Math.min(this.maxDim, fancy ? 6144 : 8192);
-    let w = Math.round(doc.width * scale), h = Math.round(doc.height * scale);
+    let w = size ? Math.round(size[0]) : Math.round(doc.width * scale), h = size ? Math.round(size[1]) : Math.round(doc.height * scale);
     if (Math.max(w, h) > limit) { const k = limit / Math.max(w, h); w = Math.floor(w * k); h = Math.floor(h * k); }
     const ss = Math.max(w, h) * 2 <= limit ? 2 : 1;
     const W = w * ss, H = h * ss;
@@ -1211,8 +1305,9 @@ void main() { gl_FragColor = texture2D(u_tex, v_uv) * u_op; }`);
     let px;
     try {
       // y flipped so readPixels rows come out top-down
-      const vm = new Float32Array([2 / doc.width, 0, 0, 0, 2 / doc.height, 0, -1, -1, 1]);
-      const used = this.render(doc, { viewMat: vm, pxWorld: doc.width / W, width: W, height: H, artRect: null, transparent, target: T, prune: false });
+      const cam = d3 ? camera(doc, W, H, { ...d3, flip: true }) : null;
+      const vm = cam ? coverView(doc, W, H, true) : new Float32Array([2 / doc.width, 0, 0, 0, 2 / doc.height, 0, -1, -1, 1]);
+      const used = this.render(doc, { viewMat: vm, pxWorld: doc.width / W, width: W, height: H, artRect: null, transparent: transparent && !cam, target: T, prune: false, cam });
       px = new Uint8Array(W * H * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, used.A.fbo);
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);

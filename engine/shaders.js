@@ -45,7 +45,26 @@ mat2 mobJ(vec2 p) {
   vec2 k = cdiv(det, cmul(den, den));
   return i_conj > 0.5 ? mat2(k.x, k.y, k.y, -k.x) : mat2(k.x, k.y, -k.y, k.x);
 }
-` + warpGLSL;
+` + warpGLSL + `
+// ---- placing a point in the view: 2D (the view, with height shown by the 2D depth look) or 3D (camera · sheet) ----
+uniform mat4 u_m3;          // (x, y, height, 1) in artboard units → clip
+uniform vec4 u_h;           // 3D brush: (height mode 0 flat · 1 rise · 2 wave · 3 scatter, height, waves along the stroke, height variety)
+uniform vec4 u_sl;          // extrude slice: (fraction of the way up the stack, scale, cos twist, sin twist)
+uniform vec4 u_hb;          // (stroke bound centre x, y in local units, stand up 0/1, seed)
+float h3rand(vec2 c, float k) { return fract(sin(dot(c, vec2(12.9898, 78.233)) * 0.0137 + k * 17.31 + u_hb.w) * 43758.5453); }
+/** The copy's height above its sheet here (c = the copy's centre, t = how far along the stroke). */
+float h3(vec2 c, float t) {
+  float H = u_h.y, zb = 0.0;
+  if (u_h.x > 2.5) zb = H * h3rand(c, 1.0);
+  else if (u_h.x > 1.5) zb = H * 0.5 * (1.0 + sin(t * 6.2831853 * u_h.z));
+  else if (u_h.x > 0.5) zb = H * t;
+  return zb + H * (1.0 - u_h.w * h3rand(c, 2.0)) * u_sl.x;
+}
+/** An extrude slice is scaled and turned about the copy's centre. */
+vec2 sliceP(vec2 p, vec2 c) { vec2 d = (p - c) * u_sl.y; return c + vec2(d.x * u_sl.z - d.y * u_sl.w, d.x * u_sl.w + d.y * u_sl.z); }
+/** Clip position; zw is the drawing-order depth (weave, layering), kept after the perspective divide. */
+vec4 place(vec2 p, float z, float zw) { vec4 q = u_m3 * vec4(p, z, 1.0); return vec4(q.xy, zw * q.w, q.w); }
+`;
 
 export const PAPER = `
 // ---- paper: one sheet under every stroke and fill (world coordinates) ----
@@ -124,11 +143,21 @@ void main() {
   float pad = u_pxWorld / sl;                  // ~1 device pixel in local units
   float hwL = a_hw * u_wScale * (u_wKeep > 0.5 ? 1.0 / sl : 1.0);
   float e = hwL + pad;
-  vec2 p = warpP(w0) + J * (a_ext * e);
-  vec3 c = u_view * vec3(p, 1.0);
+  vec2 cc = warpP(mobP(u_hb.xy));
+  vec2 p;
+  float zH;
+  if (u_hb.z > 0.5) {
+    // stood up off its sheet: the ribbon's width becomes height, a wall along the line
+    p = warpP(w0) + J * (a_tan * (dot(a_ext, a_tan) * e));
+    zH = h3(cc, a_along.x) + (a_vc.x * e + hwL) * sl;
+  } else {
+    p = warpP(w0) + J * (a_ext * e);
+    zH = h3(cc, a_along.x);
+  }
+  p = sliceP(p, cc);
   // depth ranges leave headroom for the per-pixel centre-distance term (u_unionZ) added in the fragment shader
   float zv = u_weaveOn > 0.5 ? 0.5 * (-0.9 * wSign * a_weave.x + 0.05 * (1.0 - 2.0 * a_along.x)) : 0.6 * (1.0 - 2.0 * a_along.x);
-  gl_Position = vec4(c.xy, u_softZ > 0.5 ? 0.999 - 1.998 * i_idx : u_zOff + u_zScale * zv, 1.0);
+  gl_Position = place(p, zH, u_softZ > 0.5 ? 0.999 - 1.998 * i_idx : u_zOff + u_zScale * zv);
   v_dc = a_vc * e;
   v_clip = a_clip.xz + a_clip.yw * e;
   v_cl = a_pos + a_ext * e;
@@ -170,6 +199,9 @@ uniform float u_bevel;
 uniform float u_glow;
 uniform float u_pass;       // 0 = plain, 1 = fully covered pixels only, 2 = AA fringe only
 uniform float u_unionZ;     // depth added per unit distance from the centre line (0 = off)
+uniform vec4 u_clip3;        // 3D: keep only the artboard (x0, y0, x1, y1); off when x1 <= x0
+uniform vec4 u_fx;           // (opacity factor (repeat fade), unused, side shading, unused)
+uniform vec4 u_fog;          // depth fade: (colour, amount)
 varying vec2 v_clip;        // sharp-corner leg clip (see the vertex shader)
 uniform vec4 u_chain;       // (offset, own length, chain length, reversed) — touching strokes share one gradient
 uniform vec2 u_join;        // (start linked, end linked): linked caps shade as tube continuation
@@ -580,7 +612,9 @@ void main() {
     if (u_pass < 1.5) { if (!interior) discard; }
     else if (interior) discard;
   }
-  a *= u_opacity;
+  a *= u_opacity * u_fx.x;
+  if (u_clip3.z > u_clip3.x && (v_wp.x < u_clip3.x || v_wp.y < u_clip3.y || v_wp.x > u_clip3.z || v_wp.y > u_clip3.w)) discard;
+  col = mix(col * (1.0 - u_fx.z), u_fog.rgb, u_fog.a);
 #ifdef FRAG_DEPTH
   // Where a stroke overlaps itself (the inside of a sharp corner, a tight loop), the part whose
   // centre line is nearer wins the depth test, so the overlap reads as one union: no inner edge,
@@ -610,9 +644,9 @@ void main() {
   float sl = sqrt(max(det, 1e-12));
   float pad = u_pxWorld / sl;
   vec2 off = a_nrm * (a_side * pad);
-  vec2 p = warpP(w0) + J * off;
-  vec3 c = u_view * vec3(p, 1.0);
-  gl_Position = vec4(c.xy, 0.0, 1.0);
+  vec2 cc = warpP(mobP(u_hb.xy));
+  vec2 p = sliceP(warpP(w0) + J * off, cc);
+  gl_Position = place(p, h3(cc, 0.5), 0.0);
   v_local = a_pos + off;
   v_wp = p;
   v_side = a_side;
@@ -625,6 +659,10 @@ void main() {
 
 export const fillFS = PREC + PAPER + `
 varying vec2 v_wp;
+uniform vec4 u_clip3;        // 3D: keep only the artboard (x0, y0, x1, y1); off when x1 <= x0
+uniform vec4 u_fx;           // (opacity factor (repeat fade), unused, side shading, unused)
+uniform vec4 u_fog;          // depth fade: (colour, amount)
+
 uniform float u_fmode;
 uniform vec3 u_colA;
 uniform vec3 u_colB;
@@ -864,6 +902,9 @@ void main() {
   float a = u_opacity;
   if (u_paper.x > 0.5) col *= 1.0 - 0.18 * u_paper.z * (0.6 - paperH(v_wp));
   if (u_fringe > 0.5) a *= clamp(0.5 - abs(v_side), 0.0, 1.0);
+  a *= u_fx.x;
+  if (u_clip3.z > u_clip3.x && (v_wp.x < u_clip3.x || v_wp.y < u_clip3.y || v_wp.x > u_clip3.z || v_wp.y > u_clip3.w)) discard;
+  col = mix(col * (1.0 - u_fx.z), u_fog.rgb, u_fog.a);
   gl_FragColor = vec4(col * a, a);
 }
 `;
