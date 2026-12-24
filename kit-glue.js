@@ -1,4 +1,4 @@
-/* Recurror on snicker-kit, the shared snicker02 desktop controls (loaded from the site root). Every panel section
+/* Recurror on snicker-kit, the snicker02 controls (its own copy in kit/, with the Simple / My setup / Full setups). Every panel section
    becomes a kit section (a floating palette on desktop, a tab on phones); the kit turns its sliders, toggles, lists
    and colours into compact fields that drive the original inputs, so main.js keeps working as it is.
    MIT License, Copyright (c) 2026 Brad Stefanov (snicker02) */
@@ -30,7 +30,7 @@ function skSave(canvas, o, base) {
 
 function start() {
   if (!window.SnickerKit) {
-    document.body.insertAdjacentHTML('afterbegin', '<p style="padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The shared controls (snicker-kit.js) did not load from snicker02.github.io.</p>');
+    document.body.insertAdjacentHTML('afterbegin', '<p style="padding:30px;font:15px system-ui;color:#ddd;background:#111;margin:0">The controls (kit/snicker-kit.js) did not load.</p>');
     return;
   }
   const R = window.recurror;
@@ -41,10 +41,10 @@ function start() {
   const tr = document.querySelector('#topbar [data-bind="ui.transparent"]').closest('label');
   const trRow = document.createElement('div'); trRow.className = 'row';
   const trLab = document.createElement('label'); trLab.textContent = 'Transparent export'; trLab.title = 'PNG / WebP exports keep the background see-through';
-  trRow.append(trLab, tr.querySelector('input')); docSec.append(trRow);
+  const trIn = tr.querySelector('input'); trIn.dataset.label = 'Transparent export'; trRow.append(trLab, trIn); docSec.append(trRow);
   // a File section for the rest of the old header
   const file = document.createElement('details'); file.open = true; file.id = 'fileSection';
-  file.innerHTML = '<summary>File</summary><div class="btns"></div><p class="hint">Open / Save use Recurror .json documents. Export (top bar) saves the picture.</p>';
+  file.innerHTML = '<summary>File</summary><div class="btns" data-item="btn.file" data-item-label="Import text, Demo, Clear layer"></div><p class="hint">Open / Save use Recurror .json documents. Export (top bar) saves the picture.</p>';
   ['importText', 'demo', 'clear'].forEach((a) => file.querySelector('.btns').append(act(a)));
   $('panel').prepend(file);
   const title = (d) => { const c = d.querySelector(':scope > summary').cloneNode(true); c.querySelectorAll('.hint').forEach((h) => h.remove()); return c.textContent.trim(); };
@@ -56,8 +56,36 @@ function start() {
     const t = title(d);
     return { id: d.id, title: t, icon: ICONS[t] || 'dot', el: d };
   });
+  // what Simple and My setup show: fields and button rows carry their own names (index.html)
+  const B = R.bar.btn, on = 'On the picture', TOP = 'Top bar', chk = (b) => document.querySelector('#topbar [data-bind="' + b + '"]').closest('label');
+  const levels = {
+    simple: ['top.undo', 'top.export', 'bar.brushes', 'bar.colors', 'bar.size', 'bar.sym', 'bar.clear', 'bar.view'],
+    labels: { export: 'Save' },
+    save: async () => {   // Simple: one press, the picture at 2880 on its longer side
+      const d = R.doc, s = 2880 / Math.max(d.width, d.height), w = Math.round(d.width * s), h = Math.round(d.height * s);
+      try { await skSave(skFit(R.is3D ? R.exportView3D(w, h) : R.exportCanvas(s), w, h), { ext: 'png', mime: 'image/png' }, 'recurror'); kit.toast('Saved ' + w + ' × ' + h); } catch (e) { kit.toast('Saving did not work: ' + e.message); }
+    },
+    items: [
+      { id: 'bar.brushes', label: 'Brushes', group: on, tip: '20 brushes, picked by their picture', els: [B.brushes] },
+      { id: 'bar.colors', label: 'Colors', group: on, tip: 'What the next strokes are drawn in', els: [B.colors] },
+      { id: 'bar.size', label: 'Size', group: on, tip: 'How wide the brush is', els: [B.size] },
+      { id: 'bar.sym', label: 'Symmetry', group: on, tip: 'How the next strokes are repeated', els: [B.sym] },
+      { id: 'bar.clear', label: 'Clear', group: on, tip: 'Starts over; Undo brings it back', els: [B.clear] },
+      { id: 'bar.view', label: 'Reset view', group: on, tip: 'Shows once you have zoomed or moved', els: [B.view] },
+      { id: 'hint', label: 'Tips and zoom level', group: on, tip: 'The line along the bottom', els: [$('status')] },
+      ...[...document.querySelectorAll('#tools button')].map((b) => ({ id: 'tool.' + b.dataset.tool, label: b.querySelector('small').textContent, group: 'Drawing tools', tip: b.title.replace(/ \([A-Z][^)]*\)$/, ''), els: [b] })),
+      { id: 'top.new', label: 'New', group: TOP, tip: 'Starts a new drawing', els: [act('new')] },
+      { id: 'top.save', label: 'Save drawing', group: TOP, tip: 'A file you can open again and go on with', els: [act('save')] },
+      { id: 'top.fit', label: 'Fit', group: TOP, tip: 'The whole page in view', els: [act('fit')] },
+      { id: 'ui.snap', label: 'Snap', group: TOP, tip: 'To the guides, the center and the grid', els: [chk('ui.snap')] },
+      { id: 'ui.showGuides', label: 'Guides', group: TOP, tip: 'The lines of the symmetry', els: [chk('ui.showGuides')] },
+      { id: 'top.grid', label: 'Grid', group: TOP, tip: 'A drawing grid', els: [chk('doc.gridOn')] }
+    ],
+    note: false,   // a brush sets dozens of values: "hidden in use" would always be on
+    onChange: () => { if (window.__kit) R.shown(); }
+  };
   const kit = window.SnickerKit.create({
-    app: 'Recurror', version: '3.1.0',
+    app: 'Recurror', version: R.VERSION, levels, ownKeys: 'ef',
     viewer: stage,
     sections,
     presets: false,
@@ -90,5 +118,6 @@ function start() {
   kit.syncHistory();
   // tool sections start hidden or shown to match the current tool
   sections.forEach((S) => { if (S.el.dataset.show) kit.setSectionHidden(S.id, S.el.hidden); });
+  R.shown();
 }
 (function wait(n) { if (window.recurror || n > 400) start(); else setTimeout(() => wait(n + 1), 25); })(0);
