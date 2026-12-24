@@ -20,7 +20,8 @@ import { gridOf, gridSnapTargets, perspectiveLines, defaultVPs } from './engine/
 import { camera as camera3D, coverView, facingPlane, sheetModel, sheetMat, pickOnSheet, toScreen as sheetToNdc, planeModel, wrap180, D3_DEFAULTS } from './engine/space.js';
 import { Recorder, recordingSupport } from './engine/recorder.js';
 
-export const VERSION = '3.1.0';
+export const VERSION = '3.2.0';
+import { DrawBar, symIcon } from './ui/drawbar.js?v=3.2.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -174,7 +175,13 @@ const PRESETS = {
 // ---------------------------------------------------------------------------
 // View
 // ---------------------------------------------------------------------------
+let bar = null;            // the buttons on the picture (ui/drawbar.js)
+let fitted = null;         // the view as Fit left it
+const viewMoved = () => !!fitted && (Math.abs(view.zoom / fitted.z - 1) > 1e-3 || Math.abs(view.panX - fitted.x) > 0.5 || Math.abs(view.panY - fitted.y) > 0.5);
+// which setups show a setting (kit/snicker-kit.js); drawing habits you can't see the switch for are off
+const shows = (id) => !window.__kit || window.__kit.itemShown(id);
 function resize() {
+  const keep = fitted && !viewMoved();
   const r = stage.getBoundingClientRect();
   view.cssW = Math.max(1, r.width);
   view.cssH = Math.max(1, r.height);
@@ -183,14 +190,16 @@ function resize() {
     c.width = Math.round(view.cssW * view.dpr);
     c.height = Math.round(view.cssH * view.dpr);
   }
+  if (keep) fitView();
   dirty = true;
 }
 
 function fitView() {
-  const pad = 40;
-  view.zoom = Math.max(0.02, Math.min((view.cssW - pad) / doc.width, (view.cssH - pad) / doc.height));
+  const room = bar ? bar.room() : 0, pad = room ? 20 : 40;   // the page ends above the buttons of Simple
+  view.zoom = Math.max(0.02, Math.min((view.cssW - pad) / doc.width, (view.cssH - room - pad) / doc.height));
   view.panX = (view.cssW - doc.width * view.zoom) / 2;
-  view.panY = (view.cssH - doc.height * view.zoom) / 2;
+  view.panY = (view.cssH - room - doc.height * view.zoom) / 2;
+  fitted = { z: view.zoom, x: view.panX, y: view.panY };
   dirty = true;
   updateStatus();
 }
@@ -667,6 +676,7 @@ function bindPanel() {
     const { knot, ...p } = pr;
     Object.assign(tpl.style, SHAPE_RESET, p);
     for (const s of selection) { Object.assign(s.style, SHAPE_RESET, p); touch(s); }
+    lastBrush = '';
     // knot presets weave the whole layer
     const L = activeLayer();
     if (knot && !L.knot) { L.knot = true; flashHint(`“${L.name}” is now a knot layer: every strand in it weaves over and under the others.`); }
@@ -753,6 +763,7 @@ function setTool(t) {
 }
 
 function flashHint(msg) {
+  if (!shows('hint')) { window.__kit.toast(msg); return; }
   const h = $('#hint');
   h.textContent = msg;
   h.style.color = '#fbbf24';
@@ -1268,7 +1279,7 @@ const JOIN_PX = 10;
 
 /** Nearest open-stroke endpoint (identity copy, on the active layer) within JOIN_PX of a world point. */
 function findJoin(x, y, exclude = null) {
-  if (!ui.joinEnds || d3on()) return null;   // in 3D, strokes on different sheets don't join
+  if (!ui.joinEnds || !shows('ui.joinEnds') || d3on()) return null;   // in 3D, strokes on different sheets don't join
   const lid = activeLayer().id;
   let best = null, bd = JOIN_PX / view.zoom;
   for (const s of doc.strokes) {
@@ -1765,7 +1776,7 @@ function onPointerUp(e) {
   if (!drag) return;
   switch (drag.kind) {
     case 'draw': {
-      const isTap = ui.tapPoints && drag.maxMove < TAP_SLOP && performance.now() - drag.t0 < TAP_MS;
+      const isTap = ui.tapPoints && shows('ui.tapPoints') && drag.maxMove < TAP_SLOP && performance.now() - drag.t0 < TAP_MS;
       if (isTap) {
         const s0 = drag.s0;
         drag = null; preview = null; snapShow = null;
@@ -2572,6 +2583,7 @@ export function buildDemo() {
 // ---------------------------------------------------------------------------
 // Keyboard
 // ---------------------------------------------------------------------------
+const keyTool = (t) => { if (shows('tool.' + t)) setTool(t); };
 function onKeyDown(e) {
   const tag = (e.target && e.target.tagName) || '';
   const typing = (tag === 'INPUT' && !['range', 'checkbox', 'color'].includes(e.target.type)) || tag === 'TEXTAREA';
@@ -2612,20 +2624,20 @@ function onKeyDown(e) {
       break;
     }
     default:
-      if (k === 'b') setTool('draw');
-      else if (k === 'p') setTool('pen');
-      else if (k === 'v') setTool('edit');
-      else if (k === 'e') setTool('erase');
-      else if (k === 'u') setTool('shape');
-      else if (k === 'l') setTool('lasso');
-      else if (k === 'w') setTool('width');
-      else if (k === 'c') setTool('center');
-      else if (k === 'h') setTool('pan');
-      else if (k === 'k') setTool('bucket');
+      if (k === 'b') keyTool('draw');
+      else if (k === 'p') keyTool('pen');
+      else if (k === 'v') keyTool('edit');
+      else if (k === 'e') keyTool('erase');
+      else if (k === 'u') keyTool('shape');
+      else if (k === 'l') keyTool('lasso');
+      else if (k === 'w') keyTool('width');
+      else if (k === 'c') keyTool('center');
+      else if (k === 'h') keyTool('pan');
+      else if (k === 'k') keyTool('bucket');
       else if (k === 'f') fitView();
-      else if (k === 'g') { ui.showGuides = !ui.showGuides; refreshPanel(); dirty = true; }
-      else if (e.key === '#' || e.key === "'") { doc.gridOn = !doc.gridOn; commit(); refreshPanel(); dirty = true; }
-      else if (k === 's') { ui.snap = !ui.snap; if (!ui.snap) snapShow = null; refreshPanel(); dirty = true; }
+      else if (k === 'g') { if (!shows('ui.showGuides')) return; ui.showGuides = !ui.showGuides; refreshPanel(); dirty = true; }
+      else if (e.key === '#' || e.key === "'") { if (!shows('doc.gridOn')) return; doc.gridOn = !doc.gridOn; commit(); refreshPanel(); dirty = true; }
+      else if (k === 's') { if (!shows('ui.snap')) return; ui.snap = !ui.snap; if (!ui.snap) snapShow = null; refreshPanel(); dirty = true; }
   }
 }
 
@@ -2634,7 +2646,84 @@ function onKeyUp(e) { if (e.key === ' ') { spaceDown = false; updateCursorClass(
 // ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Simple and My setup: a few brushes, colors, size, symmetry, clear
+// ---------------------------------------------------------------------------
+const EASY_BRUSHES = [
+  ['Lines', ['Ink', 'Brush pen', 'Calligraphy', 'Pencil sketch', 'Dotted line']],
+  ['Solid', ['Gilded tube', 'Silk ribbon', 'Rope', 'Pearls', 'Enamel bevel', 'Chrome']],
+  ['Light', ['Neon', 'Neon outline', 'Glow mist', 'Airbrush']],
+  ['Paint', ['Watercolour', 'Dry brush', 'Oil bristle', 'Soft pastel', 'Spray paint']],
+];
+const EASY_NAMES = { Watercolour: 'Watercolor' };
+const SOLIDS = [['White', '#f5f5f4'], ['Silver', '#94a3b8'], ['Red', '#ef4444'], ['Orange', '#f97316'], ['Gold', '#f2c46d'], ['Yellow', '#fde047'], ['Lime', '#a3e635'], ['Green', '#22c55e'],
+  ['Teal', '#14b8a6'], ['Cyan', '#22d3ee'], ['Blue', '#3b82f6'], ['Purple', '#a855f7'], ['Pink', '#f472b6'], ['Brown', '#a16207']];
+const DUOS = [['Sunset', '#fde047', '#e11d48'], ['Ember', '#f97316', '#7c2d12'], ['Ocean', '#67e8f9', '#1d4ed8'], ['Forest', '#bef264', '#15803d'], ['Candy', '#f9a8d4', '#8b5cf6'], ['Electric', '#22d3ee', '#e879f9'], ['Gold', '#fef3c7', '#b45309'],
+  ['Mint', '#d1fae5', '#0d9488'], ['Berry', '#fb7185', '#6d28d9'], ['Peach', '#fed7aa', '#fb7185'], ['Ice', '#f8fafc', '#60a5fa'], ['Night', '#c4b5fd', '#312e81'], ['Lava', '#fbbf24', '#dc2626'], ['Aurora', '#34d399', '#a78bfa'], ['Rose gold', '#fecdd3', '#b45309'], ['Silver', '#f8fafc', '#475569']];
+const EASY_SYMS = [
+  ['none', 'None', ['none'], { mode: 'none' }], ['mirror', 'Mirror', ['mirror'], { mode: 'mirror' }], ['four', 'Four-way', ['four', 2], { mode: 'kaleido', n: 2 }],
+  ['k5', 'Star', ['kaleido', 5], { mode: 'kaleido', n: 5 }], ['k6', 'Snowflake', ['kaleido', 6], { mode: 'kaleido', n: 6 }], ['k8', 'Mandala', ['kaleido', 8], { mode: 'kaleido', n: 8 }], ['k12', 'Fine mandala', ['kaleido', 12], { mode: 'kaleido', n: 12 }],
+  ['r5', 'Pinwheel', ['turn', 5], { mode: 'rotate', n: 5 }], ['r9', 'Swirl', ['turn', 9], { mode: 'rotate', n: 9 }], ['spiral', 'Spiral', ['spiral'], { mode: 'spiral', n: 12, ratio: 0.93, steps: 60 }],
+  ['tiles', 'Tiles', ['tiles'], { mode: 'wallpaper', wp: 'p4m', tileDX: 340, tileDY: 340 }], ['nest', 'Mirrors in mirrors', ['nest', 6], { mode: 'kaleido', n: 6 }, { mode: 'nest', depth: 4, scale: 0.5, offset: 0 }],
+];
+let lastBrush = '', easyColor = 'brush';     // 'brush': the brush's own colors
+const shade = (c, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function colorsFor(preset, key) {   // a brush made of two tones keeps two tones of the color picked
+  const duo = DUOS.find((d) => 'duo-' + d[0] === key);
+  if (duo) return { colA: duo[1], colB: duo[2], grad: preset.grad === 'none' ? 'along' : preset.grad };
+  if (/^#/.test(key)) return { colA: key, colB: preset.colB === preset.colA ? key : shade(key, 0.45), grad: preset.grad };
+  return { colA: preset.colA, colB: preset.colB, grad: preset.grad };
+}
+const easyStyle = (name) => { const { knot, ...p } = PRESETS[name]; return Object.assign(defaultStyle(), SHAPE_RESET, p, colorsFor(p, easyColor)); };
+const brushNow = () => (PRESETS[lastBrush] && PRESETS[lastBrush].mode === tpl.style.mode ? lastBrush : '');
+function pickEasyColor(key) {
+  easyColor = key; const b = PRESETS[brushNow()];
+  Object.assign(tpl.style, colorsFor(b || { colA: '#f2c46d', colB: '#c2410c', grad: tpl.style.grad }, key)); refreshPanel();
+}
+const symNow = () => { const o = EASY_SYMS.find(([, , , s, r]) => Object.entries(s).every(([k, v]) => tpl.sym[k] === v) && tpl.rec.mode === (r ? r.mode : 'off')); return o ? o[0] : ''; };
+const SIZE = [1.5, 120];
+const makeBar = () => new DrawBar({
+  version: VERSION, stage,
+  brushes: () => EASY_BRUSHES.map(([g, l]) => [g, l.map((k) => ({ key: k, name: EASY_NAMES[k] || k }))]), brush: brushNow,
+  pickBrush(k) {
+    setSelection([], null); tpl.style = easyStyle(k); tpl.fill = defaultFill(); tpl.shape = defaultShape(); lastBrush = k; refreshPanel();
+    setTool('draw');
+  },
+  drawBrush(k, c) {
+    const d = newDocument(480, 300), pts = []; d.bg = doc.bg; d.light = doc.light;
+    for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push({ x: 60 + 360 * t, y: 150 - 70 * Math.sin(t * Math.PI * 2.1), p: 0.55 + 0.45 * Math.sin(t * Math.PI) }); }
+    d.strokes.push(makeStroke(pts, { shape: defaultShape(), style: easyStyle(k), fill: defaultFill(), sym: Object.assign(defaultSym(480, 300), { mode: 'none' }), rec: defaultRec(), warp: defaultWarp() }, d.activeLayer));
+    c.getContext('2d').drawImage(renderer.exportCanvas(d, c.width / 480, false), 0, 0, c.width, c.height); dirty = true;
+  },
+  colors: () => [['One color', [{ key: 'brush', name: 'The brush’s own colors', css: '#212228', text: 'Own' }, ...SOLIDS.map(([name, c]) => ({ key: c, name, css: c }))]],
+    ['Two colors', DUOS.map(([name, a, b]) => ({ key: 'duo-' + name, name, css: `linear-gradient(135deg, ${a}, ${b})` }))]],
+  color: () => (easyColor === 'brush' ? 'brush' : /^#/.test(easyColor) && !SOLIDS.some((c) => c[1] === easyColor) ? 'own' : easyColor),
+  pickColor: pickEasyColor, ownColor: () => tpl.style.colA, setOwnColor: pickEasyColor,
+  size: () => Math.log(Math.max(SIZE[0], Math.min(SIZE[1], tpl.style.width)) / SIZE[0]) / Math.log(SIZE[1] / SIZE[0]),
+  setSize(t) { setValue('style.width', +(SIZE[0] * Math.pow(SIZE[1] / SIZE[0], t)).toFixed(1)); refreshPanel(); }, sizePx: () => tpl.style.width * view.zoom, sizeDone() {},
+  syms: () => EASY_SYMS.map(([key, name, ic]) => ({ key, name, icon: symIcon(...ic) })), sym: symNow,
+  pickSym(k) {
+    const [, , , s, r] = EASY_SYMS.find((o) => o[0] === k);
+    setSelection([], null); tpl.sym = Object.assign(defaultSym(doc.width, doc.height), s); tpl.rec = Object.assign(defaultRec(), r || {}); tpl.warp = defaultWarp(); refreshPanel(); dirty = true;
+  },
+  clear() {
+    if (penPoints.length) cancelPen();
+    if (!doc.strokes.length) { window.__kit.toast('Nothing to clear'); return; }
+    doc.strokes = []; doc.groups = []; setSelection([], null); commit(); dirty = true; window.__kit.toast('Cleared. Undo brings it back');
+  },
+  moved: () => d3on() || viewMoved(),
+  resetView() { if (d3on()) { setValue('d3.on', false); commit(); refreshPanel(); } fitView(); },   // out of the 3D view too
+  hint: () => (doc.strokes.length || preview || d3on() ? null : 'Draw anywhere'),
+});
+// a setup was picked: tools without a button are put away
+function shown() {
+  if (!shows('tool.' + ui.tool)) { if (penPoints.length) finishPen(false); setTool('draw'); }
+  if (!shows('tool.edit') && !shows('tool.lasso') && selection.length) setSelection([], null);
+  bar.shut(); requestAnimationFrame(() => { if (!viewMoved()) fitView(); });
+}
+
 function boot() {
+  bar = makeBar();
   $('#ver').textContent = 'v' + VERSION;
   ovCanvas.tabIndex = 0;
   bindPanel();
@@ -2714,7 +2803,7 @@ function boot() {
     exportView3D: (w, h) => renderer.exportCanvas(doc, 1, false, { t: performance.now() / 1000, activeLayer: activeLayer().id }, [w, h]),
     get is3D() { return d3on(); },
     recordLoop: (fmt) => recordLoop(fmt),
-    get recording() { return videoRec.active; },
+    get recording() { return videoRec.active; }, bar, shown,
     loopFrame: (i, w, h) => { const fps = +ui.recFps || 30, L = +ui.loopLen || 6, o = loopOver(i / fps, L); return d3on() ? renderer.framePixels(doc, w, h, { t: 0, over: o, activeLayer: activeLayer().id }) : renderer.framePixels(doc, w, h, null, o.d2Angle); },
     camera: () => camNow(),
     toScreen3D: (x, y) => { const q = sheetToNdc(drawSheetMat(), x, y); return q ? { sx: ((q.x + 1) / 2) * view.cssW, sy: ((1 - q.y) / 2) * view.cssH } : null; },

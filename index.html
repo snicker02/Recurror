@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recurror — recursive symmetric spline drawing</title>
-<link rel="stylesheet" href="https://snicker02.github.io/snicker-kit.css">
-<script src="https://snicker02.github.io/snicker-kit.js"></script>
+<link rel="stylesheet" href="kit/snicker-kit.css?v=3.2.0">
+<script src="kit/snicker-kit.js?v=3.2.0"></script>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3.2.0">
+<link rel="stylesheet" href="css/simple.css?v=3.2.0">
   <meta name="application-name" content="Recurror">
 <script src="snicker-ui.js?v=1.0.1"></script>
 <!-- GoatCounter analytics (privacy-friendly, no cookies) -->
@@ -31,17 +32,17 @@
     <button data-act="clear" title="Remove all strokes on the active layer">Clear layer</button>
   </div>
   <div class="group">
-    <label class="inline" title="Snap to guides, centre and recursion anchors (S)"><input type="checkbox" data-bind="ui.snap"> Snap</label>
-    <label class="inline" title="Show symmetry guides (G)"><input type="checkbox" data-bind="ui.showGuides"> Guides</label>
-    <label class="inline" title="Drawing grid, independent of the symmetry; with Snap on, points snap to it (# or ')"><input type="checkbox" data-bind="doc.gridOn"> Grid</label>
+    <label class="inline" title="Snap to guides, centre and recursion anchors (S)"><input type="checkbox" data-lv="ui.snap" data-bind="ui.snap"> Snap</label>
+    <label class="inline" title="Show symmetry guides (G)"><input type="checkbox" data-lv="ui.showGuides" data-bind="ui.showGuides"> Guides</label>
+    <label class="inline" title="Drawing grid, independent of the symmetry; with Snap on, points snap to it (# or ')"><input type="checkbox" data-lv="doc.gridOn" data-bind="doc.gridOn"> Grid</label>
   </div>
   <div class="group right">
     <label class="inline">Scale
-      <select data-bind="ui.exportScale">
+      <select data-lv="ui.exportScale" data-bind="ui.exportScale">
         <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
       </select>
     </label>
-    <label class="inline"><input type="checkbox" data-bind="ui.transparent"> Transparent</label>
+    <label class="inline"><input type="checkbox" data-lv="ui.transparent" data-bind="ui.transparent"> Transparent</label>
     <button data-act="export" class="primary" title="Export PNG (Ctrl+E)">Export PNG</button>
     <button id="shelfBtn" title="Shared image shelf: send this drawing to another snicker02 app">⇄ Shelf</button>
   </div>
@@ -72,73 +73,73 @@
   <aside id="panel">
     <details open id="eraseSection" data-show="ui.tool=erase">
       <summary>Eraser</summary>
-      <div class="row"><label title="Radius on screen, in pixels">Size</label><input type="range" min="2" max="80" step="1" data-bind="ui.eraseSize"><output></output></div>
-      <div class="row"><label title="Off: only lines on the active layer are cut">All layers</label><input type="checkbox" data-bind="ui.eraseAll"></div>
+      <div class="row"><label title="Radius on screen, in pixels">Size</label><input type="range" min="2" max="80" step="1" data-lv="ui.eraseSize" data-bind="ui.eraseSize"><output></output></div>
+      <div class="row"><label title="Off: only lines on the active layer are cut">All layers</label><input type="checkbox" data-lv="ui.eraseAll" data-bind="ui.eraseAll"></div>
       <p class="hint">Cuts lines where it touches them, through any symmetric copy; the pieces stay editable. Fills are left alone.</p>
     </details>
     <details open id="shapeSection" data-show="ui.tool=shape">
       <summary>Shape</summary>
       <div class="row"><label>Shape</label>
-        <select data-bind="ui.shape"><option value="line">Line</option><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="polygon">Polygon</option><option value="star">Star</option><option value="spiral">Spiral</option><option value="arc">Arc</option></select></div>
-      <div class="row" data-show="ui.shape=polygon|star"><label>Sides</label><input type="range" min="3" max="24" step="1" data-bind="ui.shapeSides"><output></output></div>
-      <div class="row" data-show="ui.shape=star"><label title="Inner radius as a fraction of the outer">Inner</label><input type="range" min="0.05" max="0.95" step="0.01" data-bind="ui.shapeInner"><output></output></div>
-      <div class="row" data-show="ui.shape=spiral"><label>Turns</label><input type="range" min="0.5" max="12" step="0.25" data-bind="ui.shapeTurns"><output></output></div>
-      <div class="row" data-show="ui.shape=arc"><label>Sweep°</label><input type="range" min="10" max="350" step="5" data-bind="ui.shapeSweep"><output></output></div>
+        <select data-lv="ui.shape" data-bind="ui.shape"><option value="line">Line</option><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="polygon">Polygon</option><option value="star">Star</option><option value="spiral">Spiral</option><option value="arc">Arc</option></select></div>
+      <div class="row" data-show="ui.shape=polygon|star"><label>Sides</label><input type="range" min="3" max="24" step="1" data-lv="ui.shapeSides" data-bind="ui.shapeSides"><output></output></div>
+      <div class="row" data-show="ui.shape=star"><label title="Inner radius as a fraction of the outer">Inner</label><input type="range" min="0.05" max="0.95" step="0.01" data-lv="ui.shapeInner" data-bind="ui.shapeInner"><output></output></div>
+      <div class="row" data-show="ui.shape=spiral"><label>Turns</label><input type="range" min="0.5" max="12" step="0.25" data-lv="ui.shapeTurns" data-bind="ui.shapeTurns"><output></output></div>
+      <div class="row" data-show="ui.shape=arc"><label>Sweep°</label><input type="range" min="10" max="350" step="5" data-lv="ui.shapeSweep" data-bind="ui.shapeSweep"><output></output></div>
       <p class="hint">Drag to draw. Shift: circle, square or 15° steps · Alt: from the centre. Shapes use the current brush and symmetry and edit like any stroke.</p>
     </details>
     <details open id="lassoSection" data-show="ui.tool=lasso">
       <summary>Lasso</summary>
-      <div class="row"><label>Mode</label><select data-bind="ui.lassoMode"><option value="select">Select strokes</option><option value="fill">Fill the loop</option></select></div>
+      <div class="row"><label>Mode</label><select data-lv="ui.lassoMode" data-bind="ui.lassoMode"><option value="select">Select strokes</option><option value="fill">Fill the loop</option></select></div>
       <p class="hint" data-show="ui.lassoMode=select">Selects every stroke with a copy inside the loop (Shift adds).</p>
       <p class="hint" data-show="ui.lassoMode=fill">Fills the loop with the Bucket's fill and symmetry settings, under the layer's lines.</p>
     </details>
     <details open id="bucketSection" data-show="ui.tool=bucket">
       <summary>Bucket <span class="hint">(fill tool)</span></summary>
       <div class="row"><label>Fill</label>
-        <select data-bind="bfill.mode">
+        <select data-lv="bfill.mode" data-bind="bfill.mode">
           <optgroup label="Colour"><option value="flat">Flat</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option><option value="dome">Dome (lit)</option></optgroup>
           <optgroup label="Texture"><option value="noise">Noise</option><option value="hatch">Hatch</option><option value="cross">Cross-hatch</option><option value="dots">Dots</option><option value="cells">Cells</option><option value="marble">Marble</option></optgroup>
           <optgroup label="Pattern"><option value="plait">Plaitwork</option><option value="pebbles">Pebbles</option><option value="scallops">Scallops</option><option value="orbs">Orb rings</option><option value="chevron">Chevron folds</option></optgroup>
         </select></div>
-      <div class="row"><label>Colour A</label><input type="color" data-bind="bfill.colA"></div>
-      <div class="row" data-show="bfill.mode=linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour B</label><input type="color" data-bind="bfill.colB"></div>
-      <div class="row" data-show="bfill.mode=linear|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Angle</label><input type="range" min="0" max="360" step="1" data-bind="bfill.angle"><output></output></div>
-      <div class="row" data-show="bfill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Scale</label><input type="range" min="2" max="400" step="0.5" data-bind="bfill.scale"><output></output></div>
-      <div class="row" data-show="bfill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label title="Line weight, dot size, contrast or turbulence">Weight</label><input type="range" min="0" max="1" step="0.01" data-bind="bfill.thick"><output></output></div>
-      <div class="row" data-show="bfill.mode=flat|linear|radial|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Lit (dome)</label><input type="checkbox" data-bind="bfill.lit"></div>
-      <div class="row"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-bind="bfill.opacity"><output></output></div>
-      <div class="btns"><button data-act="bucketFromFill" title="Copy the Fill panel's settings into the bucket">Use Fill panel settings</button></div>
-      <div class="row"><label title="How different a colour may be and still count as the same area (0–255)">Tolerance</label><input type="range" min="0" max="200" step="1" data-bind="ui.bucketTol"><output></output></div>
-      <div class="row"><label title="Close breaks in the lines up to about twice this wide (drawing units), so the fill doesn't leak out">Gap close</label><input type="range" min="0" max="20" step="0.5" data-bind="ui.bucketGap"><output></output></div>
-      <div class="row"><label title="Fill the matching area in every symmetric copy (uses the current symmetry settings)">Symmetric copies</label><input type="checkbox" data-bind="ui.bucketSym"></div>
-      <div class="row"><label title="Use the symmetry cell walls as borders too: the fill stops at the walls of the cell you click, and its copies fill the matching parts of the other cells (mirror, rotational, kaleidoscope, wallpaper and hyperbolic symmetry)">Crop to cell</label><input type="checkbox" data-bind="ui.bucketCrop"></div>
-      <div class="row"><label title="Fills of empty areas go to the bottom of the active layer, under its lines.">Under the lines</label><input type="checkbox" data-bind="ui.bucketUnder"></div>
+      <div class="row"><label>Colour A</label><input type="color" data-lv="bfill.colA" data-bind="bfill.colA"></div>
+      <div class="row" data-show="bfill.mode=linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour B</label><input type="color" data-lv="bfill.colB" data-bind="bfill.colB"></div>
+      <div class="row" data-show="bfill.mode=linear|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Angle</label><input type="range" min="0" max="360" step="1" data-lv="bfill.angle" data-bind="bfill.angle"><output></output></div>
+      <div class="row" data-show="bfill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Scale</label><input type="range" min="2" max="400" step="0.5" data-lv="bfill.scale" data-bind="bfill.scale"><output></output></div>
+      <div class="row" data-show="bfill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label title="Line weight, dot size, contrast or turbulence">Weight</label><input type="range" min="0" max="1" step="0.01" data-lv="bfill.thick" data-bind="bfill.thick"><output></output></div>
+      <div class="row" data-show="bfill.mode=flat|linear|radial|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Lit (dome)</label><input type="checkbox" data-lv="bfill.lit" data-bind="bfill.lit"></div>
+      <div class="row"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-lv="bfill.opacity" data-bind="bfill.opacity"><output></output></div>
+      <div class="btns" data-item="btn.bucketFromFill" data-item-label="Use Fill panel settings"><button data-act="bucketFromFill" title="Copy the Fill panel's settings into the bucket">Use Fill panel settings</button></div>
+      <div class="row"><label title="How different a colour may be and still count as the same area (0–255)">Tolerance</label><input type="range" min="0" max="200" step="1" data-lv="ui.bucketTol" data-bind="ui.bucketTol"><output></output></div>
+      <div class="row"><label title="Close breaks in the lines up to about twice this wide (drawing units), so the fill doesn't leak out">Gap close</label><input type="range" min="0" max="20" step="0.5" data-lv="ui.bucketGap" data-bind="ui.bucketGap"><output></output></div>
+      <div class="row"><label title="Fill the matching area in every symmetric copy (uses the current symmetry settings)">Symmetric copies</label><input type="checkbox" data-lv="ui.bucketSym" data-bind="ui.bucketSym"></div>
+      <div class="row"><label title="Use the symmetry cell walls as borders too: the fill stops at the walls of the cell you click, and its copies fill the matching parts of the other cells (mirror, rotational, kaleidoscope, wallpaper and hyperbolic symmetry)">Crop to cell</label><input type="checkbox" data-lv="ui.bucketCrop" data-bind="ui.bucketCrop"></div>
+      <div class="row"><label title="Fills of empty areas go to the bottom of the active layer, under its lines.">Under the lines</label><input type="checkbox" data-lv="ui.bucketUnder" data-bind="ui.bucketUnder"></div>
       <p class="hint">Click a closed area to fill it, or click on a line to recolour the line itself (its shading stays). Click a fill again to restyle it; select it with Edit to delete it.</p>
     </details>
 
     <details open>
       <summary>Layers</summary>
       <div id="layersList" data-sk="keep"></div>
-      <div class="btns">
+      <div class="btns" data-item="btn.layerAdd" data-item-label="Layer, Move up, Move down, Delete">
         <button data-act="layerAdd" title="New layer above the active one">＋ Layer</button>
         <button data-act="layerUp" title="Move active layer up">▲</button>
         <button data-act="layerDown" title="Move active layer down">▼</button>
         <button data-act="layerDel" class="danger" title="Delete active layer and its strokes">Delete</button>
       </div>
-      <div class="btns">
+      <div class="btns" data-item="btn.layerDup" data-item-label="Duplicate, Merge down, Solo, Rename">
         <button data-act="layerDup" title="Duplicate the active layer and all its strokes">⧉ Duplicate</button>
         <button data-act="layerMerge" title="Merge the active layer into the one below">⤓ Merge down</button>
         <button data-act="layerSolo" title="Show only the active layer (again to show all)">◉ Solo</button>
         <button data-act="layerRename" title="Rename the active layer (or double-click its name)">✎ Rename</button>
       </div>
-      <div class="row"><label title="Weave every strand in the active layer over and under the others, Celtic-knot style, alternating at each crossing (copies included)">Knot layer</label><input type="checkbox" data-bind="layer.knot"></div>
+      <div class="row"><label title="Weave every strand in the active layer over and under the others, Celtic-knot style, alternating at each crossing (copies included)">Knot layer</label><input type="checkbox" data-lv="layer.knot" data-bind="layer.knot"></div>
       <p class="hint">Repeats behind (active layer): copies of the layer set back behind it — in 3D along its depth, in 2D along the 2D depth look.</p>
-      <div class="row" data-wide><label title="Copies of this layer stacked behind it (also behind each stroke drawn facing the view)">Repeats behind</label><input type="range" min="0" max="30" step="1" data-bind="layer.repN"><output></output></div>
-      <div class="row" data-wide><label title="How far back each copy sits (fraction of the artboard)">Repeat spacing</label><input type="range" min="0.005" max="0.4" step="0.005" data-bind="layer.repDepth"><output></output></div>
-      <div class="row" data-wide><label title="Each copy this much bigger or smaller than the one in front">Repeat scale</label><input type="range" min="0.7" max="1.3" step="0.005" data-bind="layer.repScale"><output></output></div>
-      <div class="row" data-wide><label title="Each copy turned this much more">Repeat twist</label><input type="range" min="-45" max="45" step="0.5" data-bind="layer.repTwist"><output></output></div>
-      <div class="row" data-wide><label title="Each copy this much fainter">Repeat fade</label><input type="range" min="0" max="0.9" step="0.01" data-bind="layer.repFade"><output></output></div>
-      <div class="btns">
+      <div class="row" data-wide><label title="Copies of this layer stacked behind it (also behind each stroke drawn facing the view)">Repeats behind</label><input type="range" min="0" max="30" step="1" data-lv="layer.repN" data-bind="layer.repN"><output></output></div>
+      <div class="row" data-wide><label title="How far back each copy sits (fraction of the artboard)">Repeat spacing</label><input type="range" min="0.005" max="0.4" step="0.005" data-lv="layer.repDepth" data-bind="layer.repDepth"><output></output></div>
+      <div class="row" data-wide><label title="Each copy this much bigger or smaller than the one in front">Repeat scale</label><input type="range" min="0.7" max="1.3" step="0.005" data-lv="layer.repScale" data-bind="layer.repScale"><output></output></div>
+      <div class="row" data-wide><label title="Each copy turned this much more">Repeat twist</label><input type="range" min="-45" max="45" step="0.5" data-lv="layer.repTwist" data-bind="layer.repTwist"><output></output></div>
+      <div class="row" data-wide><label title="Each copy this much fainter">Repeat fade</label><input type="range" min="0" max="0.9" step="0.01" data-lv="layer.repFade" data-bind="layer.repFade"><output></output></div>
+      <div class="btns" data-item="btn.copy" data-item-label="Copy, Cut, Paste">
         <button data-act="copy" title="Copy the selected strokes, or the whole active layer when nothing is selected (Ctrl+C)">Copy</button>
         <button data-act="cut" title="Cut the selected strokes, or the whole active layer's strokes (Ctrl+X)">Cut</button>
         <button data-act="paste" title="Paste into the active layer, in place (Ctrl+V)">Paste</button>
@@ -147,27 +148,27 @@
 
     <details open id="d3Section">
       <summary>3D</summary>
-      <div class="row" data-wide><label title="Show every layer as a sheet in depth, with its repeats behind it. Draw on the sheet; the hand tool, right drag, middle drag or Space-drag turn the view (Shift rolls it), the wheel zooms">3D view</label><input type="checkbox" data-bind="d3.on"></div>
-      <div class="row" data-wide><label title="Each stroke drawn in the 3D view goes on its own sheet facing the camera as it is then, so it looks exactly as drawn; turn the view and it stays put in space. Off: strokes land on the active layer's sheet">Draw facing the view</label><input type="checkbox" data-bind="d3.face"></div>
-      <div class="row" data-wide><label title="Space between the layer sheets">Layer gap</label><input type="range" min="0" max="1" step="0.01" data-bind="d3.gap"><output></output></div>
-      <div class="row"><label title="Turn about the vertical (Y) axis, all the way round">Turn</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.yaw"><output></output></div>
-      <div class="row"><label title="Tilt about the horizontal (X) axis, all the way round">Tilt</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.pitch"><output></output></div>
-      <div class="row"><label title="Roll about the line of sight (Z axis)">Roll</label><input type="range" min="-180" max="180" step="0.5" data-bind="d3.roll"><output></output></div>
-      <div class="row" data-wide><label title="Field of view: low is flat, high is wide-angle">Perspective</label><input type="range" min="10" max="100" step="1" data-bind="d3.fov"><output></output></div>
-      <div class="row"><label title="">3D zoom</label><input type="range" min="0.3" max="3" step="0.01" data-bind="d3.zoom"><output></output></div>
-      <div class="row" data-wide><label title="Far sheets and repeats fade toward the background colour">Depth fade</label><input type="range" min="0" max="1" step="0.01" data-bind="d3.fog"><output></output></div>
-      <div class="row"><label title="Rock the 3D view from side to side on its own (degrees)">Sway</label><input type="range" min="0" max="45" step="0.5" data-bind="d3.sway"><output></output></div>
-      <div class="row" data-wide><label title="Rocks per second">Sway speed</label><input type="range" min="0.02" max="1" step="0.01" data-bind="d3.swaySpeed"><output></output></div>
-      <div class="btns"><button data-act="d3Reset" title="Turn, tilt, roll, perspective and zoom back to the start">Reset 3D view</button></div>
-      <div class="row" data-wide><label title="In the flat view, height (3D brushes) and Repeats behind show as an offset in this direction">2D depth look</label><input type="range" min="0" max="1.5" step="0.01" data-bind="d3.d2Depth"><output></output></div>
-      <div class="row" data-wide><label title="Which way height rises in the flat view">2D depth angle</label><input type="range" min="0" max="360" step="1" data-bind="d3.d2Angle"><output></output></div>
+      <div class="row" data-wide><label title="Show every layer as a sheet in depth, with its repeats behind it. Draw on the sheet; the hand tool, right drag, middle drag or Space-drag turn the view (Shift rolls it), the wheel zooms">3D view</label><input type="checkbox" data-lv="d3.on" data-bind="d3.on"></div>
+      <div class="row" data-wide><label title="Each stroke drawn in the 3D view goes on its own sheet facing the camera as it is then, so it looks exactly as drawn; turn the view and it stays put in space. Off: strokes land on the active layer's sheet">Draw facing the view</label><input type="checkbox" data-lv="d3.face" data-bind="d3.face"></div>
+      <div class="row" data-wide><label title="Space between the layer sheets">Layer gap</label><input type="range" min="0" max="1" step="0.01" data-lv="d3.gap" data-bind="d3.gap"><output></output></div>
+      <div class="row"><label title="Turn about the vertical (Y) axis, all the way round">Turn</label><input type="range" min="-180" max="180" step="0.5" data-lv="d3.yaw" data-bind="d3.yaw"><output></output></div>
+      <div class="row"><label title="Tilt about the horizontal (X) axis, all the way round">Tilt</label><input type="range" min="-180" max="180" step="0.5" data-lv="d3.pitch" data-bind="d3.pitch"><output></output></div>
+      <div class="row"><label title="Roll about the line of sight (Z axis)">Roll</label><input type="range" min="-180" max="180" step="0.5" data-lv="d3.roll" data-bind="d3.roll"><output></output></div>
+      <div class="row" data-wide><label title="Field of view: low is flat, high is wide-angle">Perspective</label><input type="range" min="10" max="100" step="1" data-lv="d3.fov" data-bind="d3.fov"><output></output></div>
+      <div class="row"><label title="">3D zoom</label><input type="range" min="0.3" max="3" step="0.01" data-lv="d3.zoom" data-bind="d3.zoom"><output></output></div>
+      <div class="row" data-wide><label title="Far sheets and repeats fade toward the background colour">Depth fade</label><input type="range" min="0" max="1" step="0.01" data-lv="d3.fog" data-bind="d3.fog"><output></output></div>
+      <div class="row"><label title="Rock the 3D view from side to side on its own (degrees)">Sway</label><input type="range" min="0" max="45" step="0.5" data-lv="d3.sway" data-bind="d3.sway"><output></output></div>
+      <div class="row" data-wide><label title="Rocks per second">Sway speed</label><input type="range" min="0.02" max="1" step="0.01" data-lv="d3.swaySpeed" data-bind="d3.swaySpeed"><output></output></div>
+      <div class="btns" data-item="btn.d3Reset" data-item-label="Reset 3D view"><button data-act="d3Reset" title="Turn, tilt, roll, perspective and zoom back to the start">Reset 3D view</button></div>
+      <div class="row" data-wide><label title="In the flat view, height (3D brushes) and Repeats behind show as an offset in this direction">2D depth look</label><input type="range" min="0" max="1.5" step="0.01" data-lv="d3.d2Depth" data-bind="d3.d2Depth"><output></output></div>
+      <div class="row" data-wide><label title="Which way height rises in the flat view">2D depth angle</label><input type="range" min="0" max="360" step="1" data-lv="d3.d2Angle" data-bind="d3.d2Angle"><output></output></div>
       <p class="hint" data-show="d3.on=true">Turn: hand tool, right / middle drag or Space-drag (Shift: roll) · zoom: wheel · touch: two fingers turn, pinch zooms, twist rolls. Edit, Width and Lasso work on the sheet you draw on; strokes on other sheets are easiest to edit in the flat view.</p>
     </details>
 
     <details open>
       <summary>Symmetry</summary>
       <div class="row"><label>Mode</label>
-        <select data-bind="sym.mode">
+        <select data-lv="sym.mode" data-bind="sym.mode">
           <option value="none">None</option>
           <option value="mirror">Mirror</option>
           <option value="rotate">Rotational</option>
@@ -178,14 +179,14 @@
           <option value="hyperbolic">Hyperbolic {p,q}</option>
           <option value="inversion">Circle inversion</option>
         </select></div>
-      <div class="row" data-show="sym.mode=rotate|kaleido|spiral"><label>Folds</label><input type="range" min="2" max="48" step="1" data-bind="sym.n"><output></output></div>
-      <div class="row" data-show="sym.mode=mirror|rotate|kaleido|frieze|wallpaper|hyperbolic"><label title="Cut each copy at the symmetry boundaries, so copies never overlap. The stroke keeps the part inside the cell where it starts.">Crop to cell</label><input type="checkbox" data-bind="sym.crop"></div>
-      <div class="row" data-show="sym.mode=mirror|rotate|kaleido|spiral|hyperbolic|inversion"><label>Angle</label><input type="range" min="0" max="360" step="0.5" data-bind="sym.angle"><output></output></div>
-      <div class="row" data-show="sym.mode=spiral"><label>Ratio</label><input type="range" min="0.5" max="1.15" step="0.005" data-bind="sym.ratio"><output></output></div>
-      <div class="row" data-show="sym.mode=spiral"><label>Steps</label><input type="range" min="2" max="300" step="1" data-bind="sym.steps"><output></output></div>
+      <div class="row" data-show="sym.mode=rotate|kaleido|spiral"><label>Folds</label><input type="range" min="2" max="48" step="1" data-lv="sym.n" data-bind="sym.n"><output></output></div>
+      <div class="row" data-show="sym.mode=mirror|rotate|kaleido|frieze|wallpaper|hyperbolic"><label title="Cut each copy at the symmetry boundaries, so copies never overlap. The stroke keeps the part inside the cell where it starts.">Crop to cell</label><input type="checkbox" data-lv="sym.crop" data-bind="sym.crop"></div>
+      <div class="row" data-show="sym.mode=mirror|rotate|kaleido|spiral|hyperbolic|inversion"><label>Angle</label><input type="range" min="0" max="360" step="0.5" data-lv="sym.angle" data-bind="sym.angle"><output></output></div>
+      <div class="row" data-show="sym.mode=spiral"><label>Ratio</label><input type="range" min="0.5" max="1.15" step="0.005" data-lv="sym.ratio" data-bind="sym.ratio"><output></output></div>
+      <div class="row" data-show="sym.mode=spiral"><label>Steps</label><input type="range" min="2" max="300" step="1" data-lv="sym.steps" data-bind="sym.steps"><output></output></div>
 
       <div class="row" data-show="sym.mode=frieze"><label>Group</label>
-        <select data-bind="sym.fr">
+        <select data-lv="sym.fr" data-bind="sym.fr">
           <option value="p1">p1 · hop (translation)</option>
           <option value="p11g">p11g · step (glide)</option>
           <option value="p1m1">p1m1 · sidle (mirrors across)</option>
@@ -194,10 +195,10 @@
           <option value="p2mg">p2mg · spinning sidle</option>
           <option value="p2mm">p2mm · spinning jump</option>
         </select></div>
-      <div class="row" data-show="sym.mode=frieze"><label>Repeat</label><input type="range" min="24" max="1024" step="1" data-bind="sym.frLen"><output></output></div>
-      <div class="row" data-show="sym.mode=frieze"><label title="Direction of the strip (0 = left to right)">Strip angle</label><input type="range" min="0" max="180" step="0.5" data-bind="sym.frAngle"><output></output></div>
+      <div class="row" data-show="sym.mode=frieze"><label>Repeat</label><input type="range" min="24" max="1024" step="1" data-lv="sym.frLen" data-bind="sym.frLen"><output></output></div>
+      <div class="row" data-show="sym.mode=frieze"><label title="Direction of the strip (0 = left to right)">Strip angle</label><input type="range" min="0" max="180" step="0.5" data-lv="sym.frAngle" data-bind="sym.frAngle"><output></output></div>
       <div class="row" data-show="sym.mode=wallpaper"><label>Group</label>
-        <select data-bind="sym.wp">
+        <select data-lv="sym.wp" data-bind="sym.wp">
           <optgroup label="Oblique"><option value="p1">p1 · translations</option><option value="p2">p2 · 2-fold</option></optgroup>
           <optgroup label="Rectangular"><option value="pm">pm · mirrors</option><option value="pg">pg · glides</option><option value="cm">cm · mirror + glide</option>
             <option value="pmm">pmm · 2 mirror sets</option><option value="pmg">pmg · mirror + glide</option><option value="pgg">pgg · 2 glide sets</option><option value="cmm">cmm · centred mirrors</option></optgroup>
@@ -205,24 +206,24 @@
           <optgroup label="Hexagonal"><option value="p3">p3 · 3-fold</option><option value="p3m1">p3m1 · 3-fold, mirrors through centres</option><option value="p31m">p31m · 3-fold, mirrors off-centre</option>
             <option value="p6">p6 · 6-fold</option><option value="p6m">p6m · 6-fold + mirrors</option></optgroup>
         </select></div>
-      <div class="row" data-show="sym.mode=wallpaper"><label>Cell size</label><input type="range" min="24" max="1024" step="1" data-bind="sym.tileDX"><output></output></div>
-      <div class="row" data-show="sym.mode=wallpaper&sym.wp=p1|p2|pm|pg|cm|pmm|pmg|pgg|cmm"><label>Cell height</label><input type="range" min="24" max="1024" step="1" data-bind="sym.tileDY"><output></output></div>
-      <div class="row" data-show="sym.mode=wallpaper&sym.wp=p1|p2"><label>Cell angle</label><input type="range" min="30" max="150" step="0.5" data-bind="sym.cellAngle"><output></output></div>
+      <div class="row" data-show="sym.mode=wallpaper"><label>Cell size</label><input type="range" min="24" max="1024" step="1" data-lv="sym.tileDX" data-bind="sym.tileDX"><output></output></div>
+      <div class="row" data-show="sym.mode=wallpaper&sym.wp=p1|p2|pm|pg|cm|pmm|pmg|pgg|cmm"><label>Cell height</label><input type="range" min="24" max="1024" step="1" data-lv="sym.tileDY" data-bind="sym.tileDY"><output></output></div>
+      <div class="row" data-show="sym.mode=wallpaper&sym.wp=p1|p2"><label>Cell angle</label><input type="range" min="30" max="150" step="0.5" data-lv="sym.cellAngle" data-bind="sym.cellAngle"><output></output></div>
 
-      <div class="row" data-show="sym.mode=hyperbolic"><label>p (polygon)</label><input type="range" min="3" max="12" step="1" data-bind="sym.hp"><output></output></div>
-      <div class="row" data-show="sym.mode=hyperbolic"><label>q (meeting)</label><input type="range" min="3" max="12" step="1" data-bind="sym.hq"><output></output></div>
-      <div class="row" data-show="sym.mode=hyperbolic"><label>Disk radius</label><input type="range" min="60" max="2400" step="1" data-bind="sym.hR"><output></output></div>
-      <div class="row" data-show="sym.mode=hyperbolic"><label>Depth</label><input type="range" min="2" max="120" step="1" data-bind="sym.hDepth"><output></output></div>
-      <div class="row" data-show="sym.mode=hyperbolic"><label title="Off = rotations only (chiral, like Circle Limit III)">Reflections</label><input type="checkbox" data-bind="sym.hRefl"></div>
+      <div class="row" data-show="sym.mode=hyperbolic"><label>p (polygon)</label><input type="range" min="3" max="12" step="1" data-lv="sym.hp" data-bind="sym.hp"><output></output></div>
+      <div class="row" data-show="sym.mode=hyperbolic"><label>q (meeting)</label><input type="range" min="3" max="12" step="1" data-lv="sym.hq" data-bind="sym.hq"><output></output></div>
+      <div class="row" data-show="sym.mode=hyperbolic"><label>Disk radius</label><input type="range" min="60" max="2400" step="1" data-lv="sym.hR" data-bind="sym.hR"><output></output></div>
+      <div class="row" data-show="sym.mode=hyperbolic"><label>Depth</label><input type="range" min="2" max="120" step="1" data-lv="sym.hDepth" data-bind="sym.hDepth"><output></output></div>
+      <div class="row" data-show="sym.mode=hyperbolic"><label title="Off = rotations only (chiral, like Circle Limit III)">Reflections</label><input type="checkbox" data-lv="sym.hRefl" data-bind="sym.hRefl"></div>
 
-      <div class="row" data-show="sym.mode=inversion"><label>Circles</label><input type="range" min="1" max="12" step="1" data-bind="sym.invK"><output></output></div>
-      <div class="row" data-show="sym.mode=inversion"><label>Ring radius</label><input type="range" min="0" max="1500" step="1" data-bind="sym.invD"><output></output></div>
-      <div class="row" data-show="sym.mode=inversion"><label>Circle radius</label><input type="range" min="10" max="1500" step="1" data-bind="sym.invR"><output></output></div>
-      <div class="row" data-show="sym.mode=inversion"><label>Hub radius</label><input type="range" min="0" max="1500" step="1" data-bind="sym.invHub"><output></output></div>
-      <div class="row" data-show="sym.mode=inversion"><label>Depth</label><input type="range" min="1" max="6" step="1" data-bind="sym.invDepth"><output></output></div>
-      <div class="row" data-show="sym.mode=inversion"><label title="Also rotate copies around the ring, so the figure keeps the ring's symmetry">Rotate with ring</label><input type="checkbox" data-bind="sym.invRing"></div>
+      <div class="row" data-show="sym.mode=inversion"><label>Circles</label><input type="range" min="1" max="12" step="1" data-lv="sym.invK" data-bind="sym.invK"><output></output></div>
+      <div class="row" data-show="sym.mode=inversion"><label>Ring radius</label><input type="range" min="0" max="1500" step="1" data-lv="sym.invD" data-bind="sym.invD"><output></output></div>
+      <div class="row" data-show="sym.mode=inversion"><label>Circle radius</label><input type="range" min="10" max="1500" step="1" data-lv="sym.invR" data-bind="sym.invR"><output></output></div>
+      <div class="row" data-show="sym.mode=inversion"><label>Hub radius</label><input type="range" min="0" max="1500" step="1" data-lv="sym.invHub" data-bind="sym.invHub"><output></output></div>
+      <div class="row" data-show="sym.mode=inversion"><label>Depth</label><input type="range" min="1" max="6" step="1" data-lv="sym.invDepth" data-bind="sym.invDepth"><output></output></div>
+      <div class="row" data-show="sym.mode=inversion"><label title="Also rotate copies around the ring, so the figure keeps the ring's symmetry">Rotate with ring</label><input type="checkbox" data-lv="sym.invRing" data-bind="sym.invRing"></div>
       <p class="hint" id="symInfo"></p>
-      <div class="btns">
+      <div class="btns" data-item="btn.centerArt" data-item-label="Centre on artboard, Apply to all">
         <button data-act="centerArt">Centre on artboard</button>
         <button data-act="symAll" title="Apply symmetry, recursion and warp to every stroke">Apply to all</button>
       </div>
@@ -231,7 +232,7 @@
     <details open>
       <summary>Recursion</summary>
       <div class="row"><label>Mode</label>
-        <select data-bind="rec.mode">
+        <select data-lv="rec.mode" data-bind="rec.mode">
           <option value="off">Off</option>
           <option value="nest">Nest (inside itself)</option>
           <option value="branch">Branch (tree)</option>
@@ -241,41 +242,41 @@
           <option value="motif">Motif (Koch-style)</option>
         </select></div>
       <div class="row" data-show="rec.mode=ifs"><label>Preset</label><select id="ifsPreset" title="Classic fractals: each one sets the maps, depth and which levels show"></select></div>
-      <div class="btns" data-show="rec.mode=ifs"><button data-act="recSeed" title="Add the preset's starting shape (triangle, square, line…) as a stroke, placed in the fractal's frame">Add seed shape</button></div>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|motif"><label>Depth</label><input type="range" min="1" max="12" step="1" data-bind="rec.depth"><output></output></div>
-      <div class="row" data-show="rec.mode=orbit"><label title="Copies in each ring">Count</label><input type="range" min="2" max="12" step="1" data-bind="rec.n"><output></output></div>
-      <div class="row" data-show="rec.mode=spiral"><label title="Copies each way along the spiral">Steps</label><input type="range" min="1" max="60" step="1" data-bind="rec.steps"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Scale</label><input type="range" min="0.05" max="1.2" step="0.005" data-bind="rec.scale"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch"><label>Offset</label><input type="range" min="0" max="1500" step="1" data-bind="rec.offset"><output></output></div>
-      <div class="row" data-show="rec.mode=orbit"><label title="Radius of the ring">Ring radius</label><input type="range" min="0" max="1500" step="1" data-bind="rec.offset"><output></output></div>
-      <div class="row" data-show="rec.mode=spiral"><label title="Distance between the two points the copies spiral out of and into">Separation</label><input type="range" min="0" max="2000" step="1" data-bind="rec.offset"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Direction</label><input type="range" min="0" max="360" step="0.5" data-bind="rec.angle"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Twist</label><input type="range" min="-180" max="180" step="0.5" data-bind="rec.twist"><output></output></div>
-      <div class="row" data-show="rec.mode=spiral"><label title="Spiral into both points (otherwise only towards the second)">Both ways</label><input type="checkbox" data-bind="rec.both"></div>
-      <div class="row" data-show="rec.mode=ifs"><label title="Half the width of the fractal's frame">Size</label><input type="range" min="40" max="1500" step="1" data-bind="rec.size"><output></output></div>
-      <div class="row" data-show="rec.mode=ifs"><label title="Turn the whole fractal">Turn</label><input type="range" min="-180" max="180" step="0.5" data-bind="rec.turn"><output></output></div>
+      <div class="btns" data-item="btn.recSeed" data-item-label="Add seed shape" data-show="rec.mode=ifs"><button data-act="recSeed" title="Add the preset's starting shape (triangle, square, line…) as a stroke, placed in the fractal's frame">Add seed shape</button></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|motif"><label>Depth</label><input type="range" min="1" max="12" step="1" data-lv="rec.depth" data-bind="rec.depth"><output></output></div>
+      <div class="row" data-show="rec.mode=orbit"><label title="Copies in each ring">Count</label><input type="range" min="2" max="12" step="1" data-lv="rec.n" data-bind="rec.n"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Copies each way along the spiral">Steps</label><input type="range" min="1" max="60" step="1" data-lv="rec.steps" data-bind="rec.steps"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Scale</label><input type="range" min="0.05" max="1.2" step="0.005" data-lv="rec.scale" data-bind="rec.scale"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch"><label>Offset</label><input type="range" min="0" max="1500" step="1" data-lv="rec.offset" data-bind="rec.offset"><output></output></div>
+      <div class="row" data-show="rec.mode=orbit"><label title="Radius of the ring">Ring radius</label><input type="range" min="0" max="1500" step="1" data-lv="rec.offset" data-bind="rec.offset"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Distance between the two points the copies spiral out of and into">Separation</label><input type="range" min="0" max="2000" step="1" data-lv="rec.offset" data-bind="rec.offset"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Direction</label><input type="range" min="0" max="360" step="0.5" data-lv="rec.angle" data-bind="rec.angle"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|orbit|spiral"><label>Twist</label><input type="range" min="-180" max="180" step="0.5" data-lv="rec.twist" data-bind="rec.twist"><output></output></div>
+      <div class="row" data-show="rec.mode=spiral"><label title="Spiral into both points (otherwise only towards the second)">Both ways</label><input type="checkbox" data-lv="rec.both" data-bind="rec.both"></div>
+      <div class="row" data-show="rec.mode=ifs"><label title="Half the width of the fractal's frame">Size</label><input type="range" min="40" max="1500" step="1" data-lv="rec.size" data-bind="rec.size"><output></output></div>
+      <div class="row" data-show="rec.mode=ifs"><label title="Turn the whole fractal">Turn</label><input type="range" min="-180" max="180" step="0.5" data-lv="rec.turn" data-bind="rec.turn"><output></output></div>
       <div class="ifsmaps" data-show="rec.mode=ifs">
         <div class="row ifsmap"><label>Map</label><select id="ifsMapSel" title="Which map to edit"></select>
           <span class="pm"><button id="ifsAdd" title="Add a map (up to 8)">+</button><button id="ifsDel" title="Remove this map">−</button></span></div>
-        <div class="row"><label title="Where this map puts its copy (frame units)">X</label><input type="range" min="-1.5" max="1.5" step="0.005" data-ifs="x"><output></output></div>
-        <div class="row"><label>Y</label><input type="range" min="-1.5" max="1.5" step="0.005" data-ifs="y"><output></output></div>
-        <div class="row"><label>Scale</label><input type="range" min="0.05" max="0.95" step="0.005" data-ifs="s"><output></output></div>
-        <div class="row"><label>Turn</label><input type="range" min="-180" max="180" step="0.5" data-ifs="r"><output></output></div>
-        <div class="row"><label title="Reflect this map's copy">Mirror</label><input type="checkbox" data-ifs="m"></div>
+        <div class="row"><label title="Where this map puts its copy (frame units)">X</label><input type="range" min="-1.5" max="1.5" step="0.005" data-lv="ifs.x" data-ifs="x"><output></output></div>
+        <div class="row"><label>Y</label><input type="range" min="-1.5" max="1.5" step="0.005" data-lv="ifs.y" data-ifs="y"><output></output></div>
+        <div class="row"><label>Scale</label><input type="range" min="0.05" max="0.95" step="0.005" data-lv="ifs.s" data-ifs="s"><output></output></div>
+        <div class="row"><label>Turn</label><input type="range" min="-180" max="180" step="0.5" data-lv="ifs.r" data-ifs="r"><output></output></div>
+        <div class="row"><label title="Reflect this map's copy">Mirror</label><input type="checkbox" data-lv="ifs.m" data-ifs="m"></div>
       </div>
       <p class="hint" data-show="rec.mode=motif">Every segment of a stroke, corner to corner, is replaced by a smaller copy of the whole stroke, level after level. Draw a zig-zag or a bump with the pen or polyline: its first and last points are the ends each copy joins.</p>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Line width at each level, relative to the level above (1 = no change)">Width / level</label><input type="range" min="0.25" max="2.5" step="0.01" data-bind="rec.width"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Lines keep the stroke's own width at every level instead of shrinking with the copies (needed when only the deepest level shows)">Keep width</label><input type="checkbox" data-bind="rec.keep"></div>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Mirror every other level: woven and meander looks">Alternate flip</label><input type="checkbox" data-bind="rec.alt"></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Line width at each level, relative to the level above (1 = no change)">Width / level</label><input type="range" min="0.25" max="2.5" step="0.01" data-lv="rec.width" data-bind="rec.width"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Lines keep the stroke's own width at every level instead of shrinking with the copies (needed when only the deepest level shows)">Keep width</label><input type="checkbox" data-lv="rec.keep" data-bind="rec.keep"></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label title="Mirror every other level: woven and meander looks">Alternate flip</label><input type="checkbox" data-lv="rec.alt" data-bind="rec.alt"></div>
       <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Show</label>
-        <select data-bind="rec.show">
+        <select data-lv="rec.show" data-bind="rec.show">
           <option value="all">All levels</option>
           <option value="last">Deepest level only</option>
         </select></div>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Fade</label><input type="range" min="0" max="1" step="0.01" data-bind="rec.fade"><output></output></div>
-      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Hue shift</label><input type="range" min="-180" max="180" step="1" data-bind="rec.hue"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Fade</label><input type="range" min="0" max="1" step="0.01" data-lv="rec.fade" data-bind="rec.fade"><output></output></div>
+      <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Hue shift</label><input type="range" min="-180" max="180" step="1" data-lv="rec.hue" data-bind="rec.hue"><output></output></div>
       <div class="row" data-show="rec.mode=nest|branch|ifs|orbit|spiral|motif"><label>Layering</label>
-        <select data-bind="rec.layer">
+        <select data-lv="rec.layer" data-bind="rec.layer">
           <option value="mixed">Interleaved</option>
           <option value="above">Children on top</option>
           <option value="below">Children beneath</option>
@@ -285,33 +286,33 @@
 
     <details open>
       <summary>Warp <span class="hint">(applied to every copy)</span></summary>
-      <div class="row"><label>Warp</label><select data-bind="warp.type" id="warpType"></select></div>
-      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Amount</label><input type="range" min="0" max="1" step="0.01" data-bind="warp.amount"><output></output></div>
-      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Scale</label><input type="range" min="20" max="2400" step="1" data-bind="warp.scale"><output></output></div>
-      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Strength</label><input type="range" min="-4" max="6" step="0.01" data-bind="warp.strength"><output></output></div>
+      <div class="row"><label>Warp</label><select data-lv="warp.type" data-bind="warp.type" id="warpType"></select></div>
+      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Amount</label><input type="range" min="0" max="1" step="0.01" data-lv="warp.amount" data-bind="warp.amount"><output></output></div>
+      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Scale</label><input type="range" min="20" max="2400" step="1" data-lv="warp.scale" data-bind="warp.scale"><output></output></div>
+      <div class="row" data-show="warp.type=swirl|twirl|spherical|bubble|eyefish|sinusoidal|horseshoe|waves|cylinder|power|ripple|pinch"><label>Strength</label><input type="range" min="-4" max="6" step="0.01" data-lv="warp.strength" data-bind="warp.strength"><output></output></div>
     </details>
 
     <details open>
       <summary>Spline</summary>
       <div class="row"><label>Type</label>
-        <select data-bind="shape.spline">
+        <select data-lv="shape.spline" data-bind="shape.spline">
           <option value="catmull">Catmull-Rom (through points)</option>
           <option value="bspline">B-spline (smooth)</option>
           <option value="linear">Polyline</option>
         </select></div>
-      <div class="row"><label>Closed</label><input type="checkbox" data-bind="shape.closed"></div>
-      <div class="row"><label title="In the Draw tool, a quick tap places a point and connects it to the previous one; dragging still draws freehand">Tap points</label><input type="checkbox" data-bind="ui.tapPoints"></div>
-      <div class="row"><label title="Starting or ending on an open stroke's end continues that stroke (bridges two, or closes a loop) instead of making a new one">Join ends</label><input type="checkbox" data-bind="ui.joinEnds"></div>
-      <div class="row"><label title="Separate strokes whose ends touch share one continuous gradient, keep full width and show no cap at the join">Blend touching ends</label><input type="checkbox" data-bind="doc.blendEnds"></div>
-      <div class="row"><label>Simplify</label><input type="range" min="0" max="12" step="0.1" data-bind="ui.smooth"><output></output></div>
-      <div class="row"><label>Stabilise</label><input type="range" min="0" max="0.95" step="0.01" data-bind="ui.stabilize"><output></output></div>
+      <div class="row"><label>Closed</label><input type="checkbox" data-lv="shape.closed" data-bind="shape.closed"></div>
+      <div class="row"><label title="In the Draw tool, a quick tap places a point and connects it to the previous one; dragging still draws freehand">Tap points</label><input type="checkbox" data-lv="ui.tapPoints" data-bind="ui.tapPoints"></div>
+      <div class="row"><label title="Starting or ending on an open stroke's end continues that stroke (bridges two, or closes a loop) instead of making a new one">Join ends</label><input type="checkbox" data-lv="ui.joinEnds" data-bind="ui.joinEnds"></div>
+      <div class="row"><label title="Separate strokes whose ends touch share one continuous gradient, keep full width and show no cap at the join">Blend touching ends</label><input type="checkbox" data-lv="doc.blendEnds" data-bind="doc.blendEnds"></div>
+      <div class="row"><label>Simplify</label><input type="range" min="0" max="12" step="0.1" data-lv="ui.smooth" data-bind="ui.smooth"><output></output></div>
+      <div class="row"><label>Stabilise</label><input type="range" min="0" max="0.95" step="0.01" data-lv="ui.stabilize" data-bind="ui.stabilize"><output></output></div>
     </details>
 
     <details open>
       <summary>Stroke</summary>
       <div class="row"><label>Preset</label><select id="preset"><option value="">—</option></select></div>
       <div class="row"><label>Shading</label>
-        <select data-bind="style.mode">
+        <select data-lv="style.mode" data-bind="style.mode">
           <option value="none">None (fill only)</option>
           <option value="flat">Flat</option>
           <option value="tube">Tube</option>
@@ -331,156 +332,156 @@
           <option value="bristle">Bristle brush (hairs)</option>
           <option value="stamp">Stamp brush (tip shape)</option>
         </select></div>
-      <div class="row"><label>Width</label><input type="range" min="0.5" max="200" step="0.5" data-bind="style.width"><output></output></div>
-      <div class="row"><label>Colour A</label><input type="color" data-bind="style.colA"></div>
-      <div class="row"><label>Colour B</label><input type="color" data-bind="style.colB"></div>
+      <div class="row"><label>Width</label><input type="range" min="0.5" max="200" step="0.5" data-lv="style.width" data-bind="style.width"><output></output></div>
+      <div class="row"><label>Colour A</label><input type="color" data-lv="style.colA" data-bind="style.colA"></div>
+      <div class="row"><label>Colour B</label><input type="color" data-lv="style.colB" data-bind="style.colB"></div>
       <div class="row"><label>Gradient</label>
-        <select data-bind="style.grad">
+        <select data-lv="style.grad" data-bind="style.grad">
           <option value="none">None (A)</option>
           <option value="along">Along stroke</option>
           <option value="across">Across stroke</option>
           <option value="center">Centre → edge</option>
           <option value="bands">Bands</option>
         </select></div>
-      <div class="row" data-show="style.grad=bands"><label>Band length</label><input type="range" min="10" max="800" step="1" data-bind="style.gradPeriod"><output></output></div>
-      <div class="row"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-bind="style.opacity"><output></output></div>
-      <div class="row"><label>Pressure</label><input type="range" min="0" max="1" step="0.01" data-bind="style.pressure"><output></output></div>
-      <div class="row"><label>Taper in</label><input type="range" min="0" max="0.5" step="0.01" data-bind="style.taperStart"><output></output></div>
-      <div class="row"><label>Taper out</label><input type="range" min="0" max="0.5" step="0.01" data-bind="style.taperEnd"><output></output></div>
+      <div class="row" data-show="style.grad=bands"><label>Band length</label><input type="range" min="10" max="800" step="1" data-lv="style.gradPeriod" data-bind="style.gradPeriod"><output></output></div>
+      <div class="row"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-lv="style.opacity" data-bind="style.opacity"><output></output></div>
+      <div class="row"><label>Pressure</label><input type="range" min="0" max="1" step="0.01" data-lv="style.pressure" data-bind="style.pressure"><output></output></div>
+      <div class="row"><label>Taper in</label><input type="range" min="0" max="0.5" step="0.01" data-lv="style.taperStart" data-bind="style.taperStart"><output></output></div>
+      <div class="row"><label>Taper out</label><input type="range" min="0" max="0.5" step="0.01" data-lv="style.taperEnd" data-bind="style.taperEnd"><output></output></div>
       <div class="row" data-show="style.mode=flat|tube|ribbon|bevel|chrome|engrave|rope|sketch|drybrush|outline|stitch|bristle|stamp"><label title="How a stroke's copies (and its self-crossings) stack where they overlap">Overlap</label>
-        <select data-bind="style.overlap">
+        <select data-lv="style.overlap" data-bind="style.overlap">
           <option value="later">Later part on top</option>
           <option value="earlier">Earlier part on top</option>
           <option value="weave">Weave (over / under)</option>
           <option value="blend">Draw order</option>
         </select></div>
-      <div class="row" data-show="style.overlap=weave&style.mode=flat|tube|ribbon|bevel|chrome|engrave|rope|sketch|drybrush|outline|stitch|bristle|stamp"><label>Flip weave</label><input type="checkbox" data-bind="style.weaveFlip"></div>
+      <div class="row" data-show="style.overlap=weave&style.mode=flat|tube|ribbon|bevel|chrome|engrave|rope|sketch|drybrush|outline|stitch|bristle|stamp"><label>Flip weave</label><input type="checkbox" data-lv="style.weaveFlip" data-bind="style.weaveFlip"></div>
       <p class="hint" id="weaveInfo" hidden></p>
       <div class="row"><label>Caps</label>
-        <select data-bind="style.cap"><option value="round">Round</option><option value="butt">Butt</option></select></div>
-      <div class="row" data-show="style.mode=ribbon|rope"><label>Twist</label><input type="range" min="0" max="4" step="0.01" data-bind="style.twist"><output></output></div>
-      <div class="row" data-show="style.mode=engrave"><label>Lines</label><input type="range" min="2" max="30" step="1" data-bind="style.lines"><output></output></div>
-      <div class="row" data-show="style.mode=bevel"><label>Bevel</label><input type="range" min="0.05" max="1" step="0.01" data-bind="style.bevel"><output></output></div>
-      <div class="row" data-show="style.mode=glow|neon"><label>Glow</label><input type="range" min="0.1" max="3" step="0.05" data-bind="style.glow"><output></output></div>
-      <div class="row" data-show="style.mode=rope|sketch"><label>Strands</label><input type="range" min="1" max="8" step="1" data-bind="style.strands"><output></output></div>
-      <div class="row" data-show="style.mode=sketch|drybrush|watercolor"><label title="Sketch: line wobble · Dry brush: how dry · Watercolour: grain and ragged edge">Roughness</label><input type="range" min="0" max="1" step="0.01" data-bind="style.rough"><output></output></div>
-      <div class="row" data-show="style.mode=outline"><label>Rim</label><input type="range" min="0.05" max="0.95" step="0.01" data-bind="style.outline"><output></output></div>
-      <div class="row" data-show="style.mode=stitch"><label>Spacing</label><input type="range" min="3" max="120" step="0.5" data-bind="style.stitchSpacing"><output></output></div>
-      <div class="row" data-show="style.mode=watercolor"><label title="How far the water carries the pigment (drawing units). 0 = the fixed watercolour look; above 0 the wash is painted wet and spreads, and washes in the same layer bleed into each other">Wet spread</label><input type="range" min="0" max="160" step="1" data-bind="style.spread"><output></output></div>
-      <div class="row" data-show="style.mode=watercolor"><label title="Pigment gathering at the wet edge as it dries">Edge darkening</label><input type="range" min="0" max="1" step="0.01" data-bind="style.wetEdge"><output></output></div>
-      <div class="row" data-show="style.mode=watercolor"><label title="How ragged the wet front is (blooms)">Blooms</label><input type="range" min="0" max="1" step="0.01" data-bind="style.bloom"><output></output></div>
-      <div class="row" data-show="style.mode=watercolor"><label title="Pigment settling into the paper's valleys (strongest with a paper set)">Granulation</label><input type="range" min="0" max="1" step="0.01" data-bind="style.granulate"><output></output></div>
-      <div class="row" data-show="style.mode=bristle"><label>Hairs</label><input type="range" min="4" max="48" step="1" data-bind="style.hairs"><output></output></div>
-      <div class="row" data-show="style.mode=bristle"><label title="How soon the hairs run out of paint">Dryness</label><input type="range" min="0" max="1" step="0.01" data-bind="style.dryness"><output></output></div>
-      <div class="row" data-show="style.mode=bristle"><label title="How far the hairs part on turns">Hair spread</label><input type="range" min="0" max="1" step="0.01" data-bind="style.hairSpread"><output></output></div>
-      <div class="row" data-show="style.mode=bristle"><label title="Blend Colour A into Colour B across the brush">Colour blend</label><input type="range" min="0" max="1" step="0.01" data-bind="style.hairBlend"><output></output></div>
+        <select data-lv="style.cap" data-bind="style.cap"><option value="round">Round</option><option value="butt">Butt</option></select></div>
+      <div class="row" data-show="style.mode=ribbon|rope"><label>Twist</label><input type="range" min="0" max="4" step="0.01" data-lv="style.twist" data-bind="style.twist"><output></output></div>
+      <div class="row" data-show="style.mode=engrave"><label>Lines</label><input type="range" min="2" max="30" step="1" data-lv="style.lines" data-bind="style.lines"><output></output></div>
+      <div class="row" data-show="style.mode=bevel"><label>Bevel</label><input type="range" min="0.05" max="1" step="0.01" data-lv="style.bevel" data-bind="style.bevel"><output></output></div>
+      <div class="row" data-show="style.mode=glow|neon"><label>Glow</label><input type="range" min="0.1" max="3" step="0.05" data-lv="style.glow" data-bind="style.glow"><output></output></div>
+      <div class="row" data-show="style.mode=rope|sketch"><label>Strands</label><input type="range" min="1" max="8" step="1" data-lv="style.strands" data-bind="style.strands"><output></output></div>
+      <div class="row" data-show="style.mode=sketch|drybrush|watercolor"><label title="Sketch: line wobble · Dry brush: how dry · Watercolour: grain and ragged edge">Roughness</label><input type="range" min="0" max="1" step="0.01" data-lv="style.rough" data-bind="style.rough"><output></output></div>
+      <div class="row" data-show="style.mode=outline"><label>Rim</label><input type="range" min="0.05" max="0.95" step="0.01" data-lv="style.outline" data-bind="style.outline"><output></output></div>
+      <div class="row" data-show="style.mode=stitch"><label>Spacing</label><input type="range" min="3" max="120" step="0.5" data-lv="style.stitchSpacing" data-bind="style.stitchSpacing"><output></output></div>
+      <div class="row" data-show="style.mode=watercolor"><label title="How far the water carries the pigment (drawing units). 0 = the fixed watercolour look; above 0 the wash is painted wet and spreads, and washes in the same layer bleed into each other">Wet spread</label><input type="range" min="0" max="160" step="1" data-lv="style.spread" data-bind="style.spread"><output></output></div>
+      <div class="row" data-show="style.mode=watercolor"><label title="Pigment gathering at the wet edge as it dries">Edge darkening</label><input type="range" min="0" max="1" step="0.01" data-lv="style.wetEdge" data-bind="style.wetEdge"><output></output></div>
+      <div class="row" data-show="style.mode=watercolor"><label title="How ragged the wet front is (blooms)">Blooms</label><input type="range" min="0" max="1" step="0.01" data-lv="style.bloom" data-bind="style.bloom"><output></output></div>
+      <div class="row" data-show="style.mode=watercolor"><label title="Pigment settling into the paper's valleys (strongest with a paper set)">Granulation</label><input type="range" min="0" max="1" step="0.01" data-lv="style.granulate" data-bind="style.granulate"><output></output></div>
+      <div class="row" data-show="style.mode=bristle"><label>Hairs</label><input type="range" min="4" max="48" step="1" data-lv="style.hairs" data-bind="style.hairs"><output></output></div>
+      <div class="row" data-show="style.mode=bristle"><label title="How soon the hairs run out of paint">Dryness</label><input type="range" min="0" max="1" step="0.01" data-lv="style.dryness" data-bind="style.dryness"><output></output></div>
+      <div class="row" data-show="style.mode=bristle"><label title="How far the hairs part on turns">Hair spread</label><input type="range" min="0" max="1" step="0.01" data-lv="style.hairSpread" data-bind="style.hairSpread"><output></output></div>
+      <div class="row" data-show="style.mode=bristle"><label title="Blend Colour A into Colour B across the brush">Colour blend</label><input type="range" min="0" max="1" step="0.01" data-lv="style.hairBlend" data-bind="style.hairBlend"><output></output></div>
       <div class="row" data-show="style.mode=stamp"><label>Tip</label>
-        <select data-bind="style.stampTip"><option value="round">Round (soft)</option><option value="flat">Flat</option><option value="chalk">Chalk</option><option value="sponge">Sponge</option><option value="splatter">Splatter</option><option value="image">Picture…</option></select></div>
-      <div class="btns" data-show="style.mode=stamp"><button data-act="loadTip" title="Use a picture as the brush tip (dark or opaque parts paint)">Load tip picture…</button></div>
-      <div class="row" data-show="style.mode=stamp"><label title="Gap between stamps, in brush widths">Spacing</label><input type="range" min="0.03" max="2" step="0.01" data-bind="style.stampSpacing"><output></output></div>
-      <div class="row" data-show="style.mode=stamp"><label>Scatter</label><input type="range" min="0" max="2" step="0.01" data-bind="style.stampScatter"><output></output></div>
-      <div class="row" data-show="style.mode=stamp"><label>Rotation jitter</label><input type="range" min="0" max="1" step="0.01" data-bind="style.stampRot"><output></output></div>
-      <div class="row" data-show="style.mode=stamp"><label>Size jitter</label><input type="range" min="0" max="1" step="0.01" data-bind="style.stampSizeJit"><output></output></div>
-      <div class="row" data-show="style.mode=stamp"><label title="How much paint each stamp lays down">Flow</label><input type="range" min="0.02" max="1" step="0.01" data-bind="style.stampFlow"><output></output></div>
-      <div class="row" data-show="style.mode=stitch"><label>Slant</label><input type="range" min="-2" max="2" step="0.01" data-bind="style.stitchSlant"><output></output></div>
+        <select data-lv="style.stampTip" data-bind="style.stampTip"><option value="round">Round (soft)</option><option value="flat">Flat</option><option value="chalk">Chalk</option><option value="sponge">Sponge</option><option value="splatter">Splatter</option><option value="image">Picture…</option></select></div>
+      <div class="btns" data-item="btn.loadTip" data-item-label="Load tip picture…" data-show="style.mode=stamp"><button data-act="loadTip" title="Use a picture as the brush tip (dark or opaque parts paint)">Load tip picture…</button></div>
+      <div class="row" data-show="style.mode=stamp"><label title="Gap between stamps, in brush widths">Spacing</label><input type="range" min="0.03" max="2" step="0.01" data-lv="style.stampSpacing" data-bind="style.stampSpacing"><output></output></div>
+      <div class="row" data-show="style.mode=stamp"><label>Scatter</label><input type="range" min="0" max="2" step="0.01" data-lv="style.stampScatter" data-bind="style.stampScatter"><output></output></div>
+      <div class="row" data-show="style.mode=stamp"><label>Rotation jitter</label><input type="range" min="0" max="1" step="0.01" data-lv="style.stampRot" data-bind="style.stampRot"><output></output></div>
+      <div class="row" data-show="style.mode=stamp"><label>Size jitter</label><input type="range" min="0" max="1" step="0.01" data-lv="style.stampSizeJit" data-bind="style.stampSizeJit"><output></output></div>
+      <div class="row" data-show="style.mode=stamp"><label title="How much paint each stamp lays down">Flow</label><input type="range" min="0.02" max="1" step="0.01" data-lv="style.stampFlow" data-bind="style.stampFlow"><output></output></div>
+      <div class="row" data-show="style.mode=stitch"><label>Slant</label><input type="range" min="-2" max="2" step="0.01" data-lv="style.stitchSlant" data-bind="style.stitchSlant"><output></output></div>
     </details>
 
     <details open>
       <summary>Brush <span class="hint">(shape, any shading)</span></summary>
-      <div class="row"><label title="1 = round pen. Lower = flat calligraphy nib: thin when moving along the nib, full width across it">Nib ratio</label><input type="range" min="0.05" max="1" step="0.01" data-bind="style.nibRatio"><output></output></div>
-      <div class="row"><label>Nib angle</label><input type="range" min="0" max="180" step="1" data-bind="style.nibAngle"><output></output></div>
-      <div class="row"><label title="Organic thickness variation along the stroke">Width jitter</label><input type="range" min="0" max="1" step="0.01" data-bind="style.jitter"><output></output></div>
-      <div class="row"><label>Jitter scale</label><input type="range" min="4" max="400" step="1" data-bind="style.jitterScale"><output></output></div>
-      <div class="row"><label title="Hand-drawn sideways wander of the line">Wobble</label><input type="range" min="0" max="1" step="0.01" data-bind="style.wobble"><output></output></div>
-      <div class="row"><label>Wobble scale</label><input type="range" min="4" max="600" step="1" data-bind="style.wobbleScale"><output></output></div>
+      <div class="row"><label title="1 = round pen. Lower = flat calligraphy nib: thin when moving along the nib, full width across it">Nib ratio</label><input type="range" min="0.05" max="1" step="0.01" data-lv="style.nibRatio" data-bind="style.nibRatio"><output></output></div>
+      <div class="row"><label>Nib angle</label><input type="range" min="0" max="180" step="1" data-lv="style.nibAngle" data-bind="style.nibAngle"><output></output></div>
+      <div class="row"><label title="Organic thickness variation along the stroke">Width jitter</label><input type="range" min="0" max="1" step="0.01" data-lv="style.jitter" data-bind="style.jitter"><output></output></div>
+      <div class="row"><label>Jitter scale</label><input type="range" min="4" max="400" step="1" data-lv="style.jitterScale" data-bind="style.jitterScale"><output></output></div>
+      <div class="row"><label title="Hand-drawn sideways wander of the line">Wobble</label><input type="range" min="0" max="1" step="0.01" data-lv="style.wobble" data-bind="style.wobble"><output></output></div>
+      <div class="row"><label>Wobble scale</label><input type="range" min="4" max="600" step="1" data-lv="style.wobbleScale" data-bind="style.wobbleScale"><output></output></div>
       <div class="row"><label>Pattern</label>
-        <select data-bind="style.dash"><option value="none">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted (spheres when shaded)</option></select></div>
-      <div class="row" data-show="style.dash=dash"><label>Dash</label><input type="range" min="1" max="300" step="0.5" data-bind="style.dashLen"><output></output></div>
-      <div class="row" data-show="style.dash=dash|dot"><label>Gap</label><input type="range" min="0" max="300" step="0.5" data-bind="style.dashGap"><output></output></div>
-      <div class="row"><label title="More ink where the pen slows, on turns, along the edges, and a blot where it lands and lifts">Ink pooling</label><input type="range" min="0" max="1" step="0.01" data-bind="style.pool"><output></output></div>
-      <div class="row"><label title="How much the stroke catches on the paper texture (Document → Paper). Dry media and washes react most.">Paper tooth</label><input type="range" min="0" max="1" step="0.01" data-bind="style.tooth"><output></output></div>
-      <div class="row"><label title="Pen outline along both edges and round the ends (drawing units, 0 = off)">Ink outline</label><input type="range" min="0" max="12" step="0.1" data-bind="style.ink"><output></output></div>
-      <div class="row"><label>Ink colour</label><input type="color" data-bind="style.inkCol"></div>
-      <div class="row"><label title="Graphite shading where the line ends, as if it tucks under its neighbour">End shading</label><input type="range" min="0" max="1" step="0.01" data-bind="style.shadeEnds"><output></output></div>
-      <div class="row"><label title="How far the end shading reaches, in stroke widths">Shade length</label><input type="range" min="0.2" max="6" step="0.05" data-bind="style.shadeLen"><output></output></div>
+        <select data-lv="style.dash" data-bind="style.dash"><option value="none">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted (spheres when shaded)</option></select></div>
+      <div class="row" data-show="style.dash=dash"><label>Dash</label><input type="range" min="1" max="300" step="0.5" data-lv="style.dashLen" data-bind="style.dashLen"><output></output></div>
+      <div class="row" data-show="style.dash=dash|dot"><label>Gap</label><input type="range" min="0" max="300" step="0.5" data-lv="style.dashGap" data-bind="style.dashGap"><output></output></div>
+      <div class="row"><label title="More ink where the pen slows, on turns, along the edges, and a blot where it lands and lifts">Ink pooling</label><input type="range" min="0" max="1" step="0.01" data-lv="style.pool" data-bind="style.pool"><output></output></div>
+      <div class="row"><label title="How much the stroke catches on the paper texture (Document → Paper). Dry media and washes react most.">Paper tooth</label><input type="range" min="0" max="1" step="0.01" data-lv="style.tooth" data-bind="style.tooth"><output></output></div>
+      <div class="row"><label title="Pen outline along both edges and round the ends (drawing units, 0 = off)">Ink outline</label><input type="range" min="0" max="12" step="0.1" data-lv="style.ink" data-bind="style.ink"><output></output></div>
+      <div class="row"><label>Ink colour</label><input type="color" data-lv="style.inkCol" data-bind="style.inkCol"></div>
+      <div class="row"><label title="Graphite shading where the line ends, as if it tucks under its neighbour">End shading</label><input type="range" min="0" max="1" step="0.01" data-lv="style.shadeEnds" data-bind="style.shadeEnds"><output></output></div>
+      <div class="row"><label title="How far the end shading reaches, in stroke widths">Shade length</label><input type="range" min="0.2" max="6" step="0.05" data-lv="style.shadeLen" data-bind="style.shadeLen"><output></output></div>
       <div class="row"><label>Shade ends</label>
-        <select data-bind="style.shadeWhich"><option value="both">Both</option><option value="start">Start</option><option value="end">End</option></select></div>
-      <div class="row"><label title="On a knot layer: the same graphite where the strand passes under another, from the edge of the strand on top, for a faux 3D look (× End shading)">Under shading</label><input type="range" min="0" max="1.5" step="0.01" data-bind="style.shadeUnder"><output></output></div>
-      <div class="row"><label title="Graphite along the edges of the line">Edge shading</label><input type="range" min="0" max="1" step="0.01" data-bind="style.shadeEdge"><output></output></div>
-      <div class="row"><label title="−1 = left edge only, 0 = both, 1 = right edge only">Edge side</label><input type="range" min="-1" max="1" step="0.05" data-bind="style.shadeSide"><output></output></div>
-      <div class="row"><label title="Pencil grain in the shading">Grain</label><input type="range" min="0" max="1" step="0.01" data-bind="style.shadeGrain"><output></output></div>
-      <div class="row"><label>Shade colour</label><input type="color" data-bind="style.shadeCol"></div>
+        <select data-lv="style.shadeWhich" data-bind="style.shadeWhich"><option value="both">Both</option><option value="start">Start</option><option value="end">End</option></select></div>
+      <div class="row"><label title="On a knot layer: the same graphite where the strand passes under another, from the edge of the strand on top, for a faux 3D look (× End shading)">Under shading</label><input type="range" min="0" max="1.5" step="0.01" data-lv="style.shadeUnder" data-bind="style.shadeUnder"><output></output></div>
+      <div class="row"><label title="Graphite along the edges of the line">Edge shading</label><input type="range" min="0" max="1" step="0.01" data-lv="style.shadeEdge" data-bind="style.shadeEdge"><output></output></div>
+      <div class="row"><label title="−1 = left edge only, 0 = both, 1 = right edge only">Edge side</label><input type="range" min="-1" max="1" step="0.05" data-lv="style.shadeSide" data-bind="style.shadeSide"><output></output></div>
+      <div class="row"><label title="Pencil grain in the shading">Grain</label><input type="range" min="0" max="1" step="0.01" data-lv="style.shadeGrain" data-bind="style.shadeGrain"><output></output></div>
+      <div class="row"><label>Shade colour</label><input type="color" data-lv="style.shadeCol" data-bind="style.shadeCol"></div>
     </details>
 
     <details open id="d3BrushSection">
       <summary>3D brush</summary>
       <div class="row" data-wide><label title="Where the line sits above its sheet">Height</label>
-        <select data-bind="style.d3Mode"><option value="flat">Flat on the sheet</option><option value="rise">Rises along the stroke</option><option value="wave">Waves up and down</option><option value="scatter">Scattered in depth (per copy)</option></select></div>
-      <div class="row" data-wide><label title="How high (drawing units): the rise, the waves, the scatter, the top of the extrude stack">Height amount</label><input type="range" min="0" max="1500" step="1" data-bind="style.d3H"><output></output></div>
-      <div class="row" data-wide><label title="A stack of copies of the stroke up to Height: columns, pyramids, cones, twisted towers">Extrude slices</label><input type="range" min="1" max="60" step="1" data-bind="style.d3Slices"><output></output></div>
-      <div class="row" data-wide><label title="Size of the top slice (0 = a point: cone or pyramid)">Top size</label><input type="range" min="0" max="2" step="0.01" data-bind="style.d3Top"><output></output></div>
-      <div class="row" data-wide><label title="The top slice turned this much (degrees)">Extrude twist</label><input type="range" min="-360" max="360" step="1" data-bind="style.d3Twist"><output></output></div>
-      <div class="row" data-wide><label title="Lower slices darker">Side shading</label><input type="range" min="0" max="1" step="0.01" data-bind="style.d3Shade"><output></output></div>
-      <div class="row" data-show="style.d3Mode=wave"><label title="Waves along the stroke">Waves</label><input type="range" min="0.5" max="12" step="0.5" data-bind="style.d3Waves"><output></output></div>
-      <div class="row" data-wide><label title="Each copy (symmetry, recursion) a random amount lower">Height variety</label><input type="range" min="0" max="1" step="0.01" data-bind="style.d3Jit"><output></output></div>
-      <div class="row" data-wide><label title="The line stands up like a wall: its width becomes its height">Stand up off the sheet</label><input type="checkbox" data-bind="style.d3Up"></div>
+        <select data-lv="style.d3Mode" data-bind="style.d3Mode"><option value="flat">Flat on the sheet</option><option value="rise">Rises along the stroke</option><option value="wave">Waves up and down</option><option value="scatter">Scattered in depth (per copy)</option></select></div>
+      <div class="row" data-wide><label title="How high (drawing units): the rise, the waves, the scatter, the top of the extrude stack">Height amount</label><input type="range" min="0" max="1500" step="1" data-lv="style.d3H" data-bind="style.d3H"><output></output></div>
+      <div class="row" data-wide><label title="A stack of copies of the stroke up to Height: columns, pyramids, cones, twisted towers">Extrude slices</label><input type="range" min="1" max="60" step="1" data-lv="style.d3Slices" data-bind="style.d3Slices"><output></output></div>
+      <div class="row" data-wide><label title="Size of the top slice (0 = a point: cone or pyramid)">Top size</label><input type="range" min="0" max="2" step="0.01" data-lv="style.d3Top" data-bind="style.d3Top"><output></output></div>
+      <div class="row" data-wide><label title="The top slice turned this much (degrees)">Extrude twist</label><input type="range" min="-360" max="360" step="1" data-lv="style.d3Twist" data-bind="style.d3Twist"><output></output></div>
+      <div class="row" data-wide><label title="Lower slices darker">Side shading</label><input type="range" min="0" max="1" step="0.01" data-lv="style.d3Shade" data-bind="style.d3Shade"><output></output></div>
+      <div class="row" data-show="style.d3Mode=wave"><label title="Waves along the stroke">Waves</label><input type="range" min="0.5" max="12" step="0.5" data-lv="style.d3Waves" data-bind="style.d3Waves"><output></output></div>
+      <div class="row" data-wide><label title="Each copy (symmetry, recursion) a random amount lower">Height variety</label><input type="range" min="0" max="1" step="0.01" data-lv="style.d3Jit" data-bind="style.d3Jit"><output></output></div>
+      <div class="row" data-wide><label title="The line stands up like a wall: its width becomes its height">Stand up off the sheet</label><input type="checkbox" data-lv="style.d3Up" data-bind="style.d3Up"></div>
       <p class="hint">Height shows in the 3D view, and in the flat view as an offset along the 2D depth look (3D section). Brush presets starting with 3D are ready-made.</p>
     </details>
 
     <details open>
       <summary>Fill <span class="hint">(closed splines)</span></summary>
       <div class="row"><label>Fill</label>
-        <select data-bind="fill.mode">
+        <select data-lv="fill.mode" data-bind="fill.mode">
           <option value="none">None</option>
           <optgroup label="Colour"><option value="flat">Flat</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option><option value="dome">Dome (lit)</option></optgroup>
           <optgroup label="Texture"><option value="noise">Noise</option><option value="hatch">Hatch</option><option value="cross">Cross-hatch</option><option value="dots">Dots</option><option value="cells">Cells</option><option value="marble">Marble</option></optgroup>
           <optgroup label="Pattern"><option value="plait">Plaitwork</option><option value="pebbles">Pebbles</option><option value="scallops">Scallops</option><option value="orbs">Orb rings</option><option value="chevron">Chevron folds</option></optgroup>
         </select></div>
-      <div class="row" data-show="fill.mode=flat|linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour A</label><input type="color" data-bind="fill.colA"></div>
-      <div class="row" data-show="fill.mode=linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour B</label><input type="color" data-bind="fill.colB"></div>
-      <div class="row" data-show="fill.mode=linear|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Angle</label><input type="range" min="0" max="360" step="1" data-bind="fill.angle"><output></output></div>
-      <div class="row" data-show="fill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Scale</label><input type="range" min="2" max="400" step="0.5" data-bind="fill.scale"><output></output></div>
-      <div class="row" data-show="fill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label title="Line weight, dot size, contrast or turbulence">Weight</label><input type="range" min="0" max="1" step="0.01" data-bind="fill.thick"><output></output></div>
-      <div class="row" data-show="fill.mode=flat|linear|radial|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Lit (dome)</label><input type="checkbox" data-bind="fill.lit"></div>
-      <div class="row" data-show="fill.mode=flat|linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-bind="fill.opacity"><output></output></div>
+      <div class="row" data-show="fill.mode=flat|linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour A</label><input type="color" data-lv="fill.colA" data-bind="fill.colA"></div>
+      <div class="row" data-show="fill.mode=linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Colour B</label><input type="color" data-lv="fill.colB" data-bind="fill.colB"></div>
+      <div class="row" data-show="fill.mode=linear|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Angle</label><input type="range" min="0" max="360" step="1" data-lv="fill.angle" data-bind="fill.angle"><output></output></div>
+      <div class="row" data-show="fill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Scale</label><input type="range" min="2" max="400" step="0.5" data-lv="fill.scale" data-bind="fill.scale"><output></output></div>
+      <div class="row" data-show="fill.mode=noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label title="Line weight, dot size, contrast or turbulence">Weight</label><input type="range" min="0" max="1" step="0.01" data-lv="fill.thick" data-bind="fill.thick"><output></output></div>
+      <div class="row" data-show="fill.mode=flat|linear|radial|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Lit (dome)</label><input type="checkbox" data-lv="fill.lit" data-bind="fill.lit"></div>
+      <div class="row" data-show="fill.mode=flat|linear|radial|dome|noise|hatch|cross|dots|cells|marble|plait|pebbles|scallops|orbs|chevron"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-lv="fill.opacity" data-bind="fill.opacity"><output></output></div>
     </details>
 
     <details open>
       <summary>Light</summary>
-      <div class="row"><label>Azimuth</label><input type="range" min="0" max="360" step="1" data-bind="light.az"><output></output></div>
-      <div class="row"><label>Elevation</label><input type="range" min="5" max="90" step="1" data-bind="light.el"><output></output></div>
-      <div class="row"><label>Ambient</label><input type="range" min="0" max="1" step="0.01" data-bind="light.ambient"><output></output></div>
-      <div class="row"><label>Specular</label><input type="range" min="0" max="2" step="0.01" data-bind="light.spec"><output></output></div>
-      <div class="row"><label>Shininess</label><input type="range" min="2" max="128" step="1" data-bind="light.shine"><output></output></div>
-      <div class="row"><label title="Each symmetric copy carries its own (mirrored/rotated) light">Follow symmetry</label><input type="checkbox" data-bind="light.follow"></div>
+      <div class="row"><label>Azimuth</label><input type="range" min="0" max="360" step="1" data-lv="light.az" data-bind="light.az"><output></output></div>
+      <div class="row"><label>Elevation</label><input type="range" min="5" max="90" step="1" data-lv="light.el" data-bind="light.el"><output></output></div>
+      <div class="row"><label>Ambient</label><input type="range" min="0" max="1" step="0.01" data-lv="light.ambient" data-bind="light.ambient"><output></output></div>
+      <div class="row"><label>Specular</label><input type="range" min="0" max="2" step="0.01" data-lv="light.spec" data-bind="light.spec"><output></output></div>
+      <div class="row"><label>Shininess</label><input type="range" min="2" max="128" step="1" data-lv="light.shine" data-bind="light.shine"><output></output></div>
+      <div class="row"><label title="Each symmetric copy carries its own (mirrored/rotated) light">Follow symmetry</label><input type="checkbox" data-lv="light.follow" data-bind="light.follow"></div>
     </details>
 
     <details open>
       <summary>Document</summary>
-      <div class="row"><label>Background</label><input type="color" data-bind="doc.bg"></div>
+      <div class="row"><label>Background</label><input type="color" data-lv="doc.bg" data-bind="doc.bg"></div>
       <div class="row"><label title="One paper surface under every stroke: pencil, dry brush, bristles and stamps skip its valleys, washes settle into them">Paper</label>
-        <select data-bind="doc.paperType"><option value="none">None (smooth)</option><option value="cold">Cold-press watercolour</option><option value="hot">Hot-press</option><option value="sketch">Toothy sketch paper</option><option value="canvas">Canvas</option></select></div>
-      <div class="row" data-show="doc.paperType=cold|hot|sketch|canvas"><label>Grain size</label><input type="range" min="1" max="40" step="0.5" data-bind="doc.paperScale"><output></output></div>
-      <div class="row" data-show="doc.paperType=cold|hot|sketch|canvas"><label>Paper strength</label><input type="range" min="0" max="1" step="0.01" data-bind="doc.paperStrength"><output></output></div>
-      <div class="row"><label title="A drawing aid only: never rendered or exported, and independent of the symmetry">Grid</label><input type="checkbox" data-bind="doc.gridOn"></div>
+        <select data-lv="doc.paperType" data-bind="doc.paperType"><option value="none">None (smooth)</option><option value="cold">Cold-press watercolour</option><option value="hot">Hot-press</option><option value="sketch">Toothy sketch paper</option><option value="canvas">Canvas</option></select></div>
+      <div class="row" data-show="doc.paperType=cold|hot|sketch|canvas"><label>Grain size</label><input type="range" min="1" max="40" step="0.5" data-lv="doc.paperScale" data-bind="doc.paperScale"><output></output></div>
+      <div class="row" data-show="doc.paperType=cold|hot|sketch|canvas"><label>Paper strength</label><input type="range" min="0" max="1" step="0.01" data-lv="doc.paperStrength" data-bind="doc.paperStrength"><output></output></div>
+      <div class="row"><label title="A drawing aid only: never rendered or exported, and independent of the symmetry">Grid</label><input type="checkbox" data-lv="doc.gridOn" data-bind="doc.gridOn"></div>
       <div class="row" data-show="doc.gridOn=true"><label>Grid type</label>
-        <select data-bind="doc.gridType">
+        <select data-lv="doc.gridType" data-bind="doc.gridType">
           <option value="square">Square</option><option value="dots">Dots</option>
           <option value="tri">Triangular</option><option value="iso">Isometric</option><option value="hex">Hexagonal</option>
           <option value="polar">Polar (rings and spokes)</option><option value="logpolar">Log-polar (square cells)</option><option value="spiral">Spirals (sunflower)</option>
           <option value="golden">Composition (thirds, golden)</option><option value="persp">Perspective (vanishing points)</option>
         </select></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|persp"><label title="Major spacing in drawing units: hexagon edge, first log-polar ring, spacing of perspective verticals">Grid size</label><input type="range" min="4" max="512" step="1" data-bind="doc.gridSize"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar"><label title="Minor divisions per major cell">Subdivisions</label><input type="range" min="1" max="10" step="1" data-bind="doc.gridSub"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=polar|logpolar|spiral|persp"><label title="Spokes round the centre; rays round each vanishing point">Spokes / rays</label><input type="range" min="4" max="72" step="1" data-bind="doc.gridSpokes"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|golden"><label title="Turn the grid (composition: turns the golden spiral in quarter turns)">Grid angle°</label><input type="range" min="-180" max="180" step="1" data-bind="doc.gridAngle"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="1: one-point perspective · 2: two-point · 3: three-point · 4–5: extra points">Vanishing pts</label><input type="range" min="1" max="5" step="1" data-bind="doc.gridVPn"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Vertical guide lines (always on with one vanishing point)">Verticals</label><input type="checkbox" data-bind="doc.gridVert"></div>
-      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Drag the numbered points with any tool (with Edit they can always be dragged)">Move points</label><input type="checkbox" data-bind="ui.vpEdit"></div>
-      <div class="btns" data-show="doc.gridOn=true&doc.gridType=persp"><button data-act="gridResetVPs" title="Put the vanishing points back on the default horizon">Reset points</button></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|persp"><label title="Major spacing in drawing units: hexagon edge, first log-polar ring, spacing of perspective verticals">Grid size</label><input type="range" min="4" max="512" step="1" data-lv="doc.gridSize" data-bind="doc.gridSize"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar"><label title="Minor divisions per major cell">Subdivisions</label><input type="range" min="1" max="10" step="1" data-lv="doc.gridSub" data-bind="doc.gridSub"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=polar|logpolar|spiral|persp"><label title="Spokes round the centre; rays round each vanishing point">Spokes / rays</label><input type="range" min="4" max="72" step="1" data-lv="doc.gridSpokes" data-bind="doc.gridSpokes"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=square|dots|tri|iso|hex|polar|logpolar|spiral|golden"><label title="Turn the grid (composition: turns the golden spiral in quarter turns)">Grid angle°</label><input type="range" min="-180" max="180" step="1" data-lv="doc.gridAngle" data-bind="doc.gridAngle"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="1: one-point perspective · 2: two-point · 3: three-point · 4–5: extra points">Vanishing pts</label><input type="range" min="1" max="5" step="1" data-lv="doc.gridVPn" data-bind="doc.gridVPn"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Vertical guide lines (always on with one vanishing point)">Verticals</label><input type="checkbox" data-lv="doc.gridVert" data-bind="doc.gridVert"></div>
+      <div class="row" data-show="doc.gridOn=true&doc.gridType=persp"><label title="Drag the numbered points with any tool (with Edit they can always be dragged)">Move points</label><input type="checkbox" data-lv="ui.vpEdit" data-bind="ui.vpEdit"></div>
+      <div class="btns" data-item="btn.gridResetVPs" data-item-label="Reset points" data-show="doc.gridOn=true&doc.gridType=persp"><button data-act="gridResetVPs" title="Put the vanishing points back on the default horizon">Reset points</button></div>
       <p class="hint" data-show="doc.gridOn=true&doc.gridType=persp">With Snap on, lines head for the vanishing points: pen and shape lines snap their direction, and a freehand stroke straightens once it runs along a guide. Drag the numbered points to place them (Edit tool, or tick Move points).</p>
-      <div class="row" data-show="doc.gridOn=true"><label>Grid opacity</label><input type="range" min="0.05" max="1" step="0.01" data-bind="doc.gridOpacity"><output></output></div>
-      <div class="row" data-show="doc.gridOn=true"><label title="How hard the grid pulls when Snap is on: its reach (0 = off, 1 = 40 px) and how firmly; beyond 60 % of the reach points are only nudged">Snap strength</label><input type="range" min="0" max="1" step="0.01" data-bind="ui.gridSnap"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true"><label>Grid opacity</label><input type="range" min="0.05" max="1" step="0.01" data-lv="doc.gridOpacity" data-bind="doc.gridOpacity"><output></output></div>
+      <div class="row" data-show="doc.gridOn=true"><label title="How hard the grid pulls when Snap is on: its reach (0 = off, 1 = 40 px) and how firmly; beyond 60 % of the reach points are only nudged">Snap strength</label><input type="range" min="0" max="1" step="0.01" data-lv="ui.gridSnap" data-bind="ui.gridSnap"><output></output></div>
       <div class="row"><label>Artboard</label>
         <select id="docSize">
           <option value="2048x2048">2048 × 2048</option>
@@ -494,35 +495,35 @@
     <details open id="videoSection">
       <summary>Video</summary>
       <div class="row" data-wide><label title="What moves during the loop. The 3D motions need the 3D view; the depth-look spin is for the flat view">Loop motion</label>
-        <select data-bind="ui.loopMotion"><option value="sway">Sway (3D, by Sway or 15°)</option><option value="turn">Turn all the way round (3D)</option><option value="tilt">Tilt all the way round (3D)</option><option value="roll">Roll all the way round (3D)</option><option value="spin2d">Spin the 2D depth look</option><option value="none">Still</option></select></div>
-      <div class="row" data-wide><label title="Seconds; the loop joins seamlessly">Loop length</label><input type="range" min="1" max="30" step="0.5" data-bind="ui.loopLen"><output></output></div>
-      <div class="row"><label>Size</label><select data-bind="ui.recSize"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select></div>
-      <div class="row"><label>FPS</label><select data-bind="ui.recFps"><option value="24">24</option><option value="30">30</option><option value="60">60</option></select></div>
-      <div class="row"><label title="Auto scales the bitrate with size × FPS">Quality</label><select data-bind="ui.recQ"><option value="auto">Auto (by size and FPS)</option><option value="high">High</option><option value="max">Maximum</option><option value="custom">Custom bitrate</option></select></div>
-      <div class="row" data-show="ui.recQ=custom"><label title="Megabits per second">Bitrate</label><input type="range" min="2" max="100" step="1" data-bind="ui.recMbps"><output></output></div>
-      <div class="btns"><button data-act="recLoopMp4" title="Render every frame at exactly the set FPS and size, then save an MP4 (H.264)">Record one loop · MP4</button><button data-act="recLoopWebm" title="Record the loop in real time as WebM">Record one loop · WebM</button></div>
+        <select data-lv="ui.loopMotion" data-bind="ui.loopMotion"><option value="sway">Sway (3D, by Sway or 15°)</option><option value="turn">Turn all the way round (3D)</option><option value="tilt">Tilt all the way round (3D)</option><option value="roll">Roll all the way round (3D)</option><option value="spin2d">Spin the 2D depth look</option><option value="none">Still</option></select></div>
+      <div class="row" data-wide><label title="Seconds; the loop joins seamlessly">Loop length</label><input type="range" min="1" max="30" step="0.5" data-lv="ui.loopLen" data-bind="ui.loopLen"><output></output></div>
+      <div class="row"><label>Size</label><select data-lv="ui.recSize" data-bind="ui.recSize"><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option></select></div>
+      <div class="row"><label>FPS</label><select data-lv="ui.recFps" data-bind="ui.recFps"><option value="24">24</option><option value="30">30</option><option value="60">60</option></select></div>
+      <div class="row"><label title="Auto scales the bitrate with size × FPS">Quality</label><select data-lv="ui.recQ" data-bind="ui.recQ"><option value="auto">Auto (by size and FPS)</option><option value="high">High</option><option value="max">Maximum</option><option value="custom">Custom bitrate</option></select></div>
+      <div class="row" data-show="ui.recQ=custom"><label title="Megabits per second">Bitrate</label><input type="range" min="2" max="100" step="1" data-lv="ui.recMbps" data-bind="ui.recMbps"><output></output></div>
+      <div class="btns" data-item="btn.recLoopMp4" data-item-label="Record one loop · MP4, Record one loop · WebM"><button data-act="recLoopMp4" title="Render every frame at exactly the set FPS and size, then save an MP4 (H.264)">Record one loop · MP4</button><button data-act="recLoopWebm" title="Record the loop in real time as WebM">Record one loop · WebM</button></div>
       <p class="hint">MP4 renders off-screen frame by frame (any size, nothing dropped); the red badge shows progress — click it to stop. WebM records in real time.</p>
     </details>
     <details open id="refSection">
       <summary>Reference picture <span class="hint">(to trace; never exported)</span></summary>
-      <div class="btns">
+      <div class="btns" data-item="btn.refLoad" data-item-label="Load picture…, Fit, Remove">
         <button data-act="refLoad" title="Load a photo or sketch to trace over">Load picture…</button>
         <button data-act="refFit" title="Centre it and fit it to the artboard">Fit</button>
         <button data-act="refRemove" class="danger">Remove</button>
       </div>
-      <div class="row" data-show="ref.visible=true|false"><label>Show</label><input type="checkbox" data-bind="ref.visible"></div>
-      <div class="row" data-show="ref.visible=true|false"><label title="Over the drawing instead of under it">Above drawing</label><input type="checkbox" data-bind="ref.above"></div>
-      <div class="row" data-show="ref.visible=true|false"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-bind="ref.opacity"><output></output></div>
-      <div class="row" data-show="ref.visible=true|false"><label>Size</label><input type="range" min="0.1" max="4" step="0.01" data-bind="ref.scale"><output></output></div>
-      <div class="row" data-show="ref.visible=true|false"><label>Rotate°</label><input type="range" min="-180" max="180" step="1" data-bind="ref.rot"><output></output></div>
-      <div class="row" data-show="ref.visible=true|false"><label>Across</label><input type="range" min="-0.5" max="1.5" step="0.005" data-bind="ref.fx"><output></output></div>
-      <div class="row" data-show="ref.visible=true|false"><label>Down</label><input type="range" min="-0.5" max="1.5" step="0.005" data-bind="ref.fy"><output></output></div>
-      <div class="row"><label title="Off: saved files keep the placement but not the picture (smaller files)">Save with drawing</label><input type="checkbox" data-bind="ui.refSave"></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Show</label><input type="checkbox" data-lv="ref.visible" data-bind="ref.visible"></div>
+      <div class="row" data-show="ref.visible=true|false"><label title="Over the drawing instead of under it">Above drawing</label><input type="checkbox" data-lv="ref.above" data-bind="ref.above"></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Opacity</label><input type="range" min="0" max="1" step="0.01" data-lv="ref.opacity" data-bind="ref.opacity"><output></output></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Size</label><input type="range" min="0.1" max="4" step="0.01" data-lv="ref.scale" data-bind="ref.scale"><output></output></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Rotate°</label><input type="range" min="-180" max="180" step="1" data-lv="ref.rot" data-bind="ref.rot"><output></output></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Across</label><input type="range" min="-0.5" max="1.5" step="0.005" data-lv="ref.fx" data-bind="ref.fx"><output></output></div>
+      <div class="row" data-show="ref.visible=true|false"><label>Down</label><input type="range" min="-0.5" max="1.5" step="0.005" data-lv="ref.fy" data-bind="ref.fy"><output></output></div>
+      <div class="row"><label title="Off: saved files keep the placement but not the picture (smaller files)">Save with drawing</label><input type="checkbox" data-lv="ui.refSave" data-bind="ui.refSave"></div>
     </details>
 
     <details open id="selSection">
       <summary>Selection</summary>
-      <div class="btns">
+      <div class="btns" data-item="btn.group" data-item-label="Group, Ungroup, Join, Duplicate, Raise, Lower, Reset widths, Delete">
         <button data-act="group" title="Share one symmetry / recursion / warp across the selection (Ctrl+G)">Group</button>
         <button data-act="ungroup" title="Ctrl+Shift+G">Ungroup</button>
         <button data-act="join" title="Merge selected open strokes end-to-end into one continuous stroke (Ctrl+J)">Join</button>
@@ -532,17 +533,17 @@
         <button data-act="resetWidths" title="Set every control point's width back to 1">Reset widths</button>
         <button data-act="del" class="danger" title="Delete">Delete</button>
       </div>
-      <div class="btns">
+      <div class="btns" data-item="btn.xfFit" data-item-label="Fit to artboard, Enlarge, Shrink, Rotate 90°">
         <button data-act="xfFit" title="Scale and centre the selection (or the whole drawing when nothing is selected) to fill the artboard, copies included">Fit to artboard</button>
         <button data-act="xfGrow" title="Enlarge by 25% about its centre (selection, or everything)">Enlarge</button>
         <button data-act="xfShrink" title="Shrink by 20% about its centre (selection, or everything)">Shrink</button>
         <button data-act="xfRotate" title="Rotate a quarter turn about its centre (selection, or everything)">Rotate 90°</button>
       </div>
       <p class="hint">In Edit, drag the orange box corners to scale (Alt: from the opposite corner) and the knob to rotate (Shift: 15° steps). Widths, symmetry, recursion and warp scale with it.</p>
-      <div class="row"><label title="Parallel copies on each side">Echoes</label><input type="range" min="1" max="8" step="1" data-bind="ui.echoN"><output></output></div>
-      <div class="row"><label title="Distance between echoes, in stroke widths">Spacing</label><input type="range" min="0.6" max="6" step="0.1" data-bind="ui.echoGap"><output></output></div>
-      <div class="row"><label>Side</label><select data-bind="ui.echoSide"><option value="both">Both sides</option><option value="left">Left / outside</option><option value="right">Right / inside</option></select></div>
-      <div class="btns">
+      <div class="row"><label title="Parallel copies on each side">Echoes</label><input type="range" min="1" max="8" step="1" data-lv="ui.echoN" data-bind="ui.echoN"><output></output></div>
+      <div class="row"><label title="Distance between echoes, in stroke widths">Spacing</label><input type="range" min="0.6" max="6" step="0.1" data-lv="ui.echoGap" data-bind="ui.echoGap"><output></output></div>
+      <div class="row"><label>Side</label><select data-lv="ui.echoSide" data-bind="ui.echoSide"><option value="both">Both sides</option><option value="left">Left / outside</option><option value="right">Right / inside</option></select></div>
+      <div class="btns" data-item="btn.echo" data-item-label="Echo lines, Fill inside">
         <button data-act="echo" title="Parallel lines following each selected stroke (the zentangle aura)">Echo lines</button>
         <button data-act="fillInside" title="Fill each selected closed shape with the Bucket's fill, under its line">Fill inside</button>
       </div>
@@ -569,7 +570,7 @@
 </footer>
 
 <script src="https://snicker02.github.io/shared/bridge.js"></script>
-<script type="module" src="main.js?v=3.1.0"></script>
-<script type="module" src="kit-glue.js?v=3.1.0"></script>
+<script type="module" src="main.js?v=3.2.0"></script>
+<script type="module" src="kit-glue.js?v=3.2.0"></script>
 </body>
 </html>

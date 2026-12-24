@@ -14,6 +14,16 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+## Simple, My setup and Full
+
+Three buttons in the top bar decide how much of the app you see. Your drawing stays the same whichever you pick.
+
+- **Simple** (the default, never changes): Brushes, Colors, Size, Symmetry, Clear and Reset view on the picture; Save, undo/redo, theme, Shelf, fullscreen and help in the top bar.
+- **My setup**: starts as a copy of Simple. **Add or remove** lets you tick any other setting or drawing tool in the app.
+- **Full**: everything.
+
+**Brushes** has 20 brushes to pick by their picture. **Colors** offers the brush's own colors, single colors, pairs, or any color you like. **Symmetry** has 12 ready-made kinds. They all apply to the next strokes. **Clear** starts over, and Undo brings the drawing back. In Simple every stroke stands on its own: a tap makes a dot, and strokes don't join up when their ends meet (Full has **Tap points** and **Join ends** for that).
+
 ## Layout
 
 ```
@@ -31,7 +41,9 @@ engine/
   guides.js         symmetry guides as world geometry; snapping
   bucket.js         paint bucket: flood fill, contour trace, keyhole polygon
   noise.js          seeded value noise for brush jitter and wobble
-  (kit-glue.js)     desktop palettes + phone tabs on snicker-kit (shared, from the site root)
+  (kit-glue.js)     desktop palettes + phone tabs on snicker-kit, and what each setup shows
+  (kit/)            this app's own copy of snicker-kit, with the three setups
+  (ui/)             the buttons, brush gallery and small pickers on the picture
   grid.js           drawing grid: overlay drawing and snap targets
   importtext.js     document from pasted text (repairs chat / notes damage)
   pathops.js        eraser cuts, echo offsets (fold-free), simplification
@@ -287,6 +299,9 @@ Files are saved as JSON with format `recurror-doc`, version 2. Recurror v1 and S
 
 ## Changelog
 
+- **3.2.0** — Three setups: **Simple** has the few buttons most people need, **My setup** shows only the settings you tick, and **Full** is the whole app.
+  - **Brushes**, **Colors**, **Size**, **Symmetry** and **Clear** right on the picture.
+  - Fix: pressing **E** for the eraser also saved a picture, and pressing **F** to fit the page also went fullscreen.
 - **3.1.0** — 3D, ported from Kosmema 3.8: layers with **Repeats behind**; a **3D view** with full turn, tilt and roll (each all the way round), perspective, zoom, depth fade and sway; **Draw facing the view** (each stroke drawn in 3D on its own sheet square to the screen); **3D brushes** with height (rise, wave, scatter), **Extrude slices** (top size, twist, side shading), height variety and stand up; the **2D depth look** showing height and repeats in the flat view; 3D export at any size; and frame-by-frame **MP4 loop export** with the **Quality** setting (Auto / High / Maximum / Custom bitrate), plus real-time WebM. New 3D, 3D brush and Video palettes; seven 3D brush presets. The flat view renders exactly as before.
 - **3.0.0** — Desktop runs on snicker-kit, the shared snicker02 control system loaded from snicker02.github.io: a section rail on the left, each panel section is a floating palette beside the artwork (compact scrub fields, starred settings, search), and a standard top bar (Theme, Open, Export, Undo/Redo, Random, Reset, app buttons, Shelf, Fullscreen, Help). Export saves any width × height or a size preset as PNG, JPG or WebP. Phones use the kit's docked view with tabs, which replaces the app's own phone tabs. The tool strip and status line sit on the drawing; a tool with its own settings (Eraser, Shape, Lasso, Bucket) shows its palette only while it is the active tool. New, Save, Fit, Snap, Guides and Grid are in the top bar; Import text, Demo and Clear layer are in a File section; Transparent export moved to Document.
 - **2.21.1**: Knot layers and Weave overlap with recursion: each recursion copy is now its own strand (up to 600 drawn copies), instead of every copy sharing one height profile. A shared profile only works for symmetry copies; recursion copies of different sizes crossing at unrelated places made it flip every few pixels, which showed as striped shading. Also: the Add seed shape button no longer shows outside Fractal mode.
